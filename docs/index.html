@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FoodWise — Food Waste Reduction &amp; Expiry Management</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="vendor/lucide.min.js" defer></script>
+  <script src="vendor/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="Main Navigation">
+      <div class="sidebar-header">
+        <a href="#dashboard" class="brand" data-nav="dashboard" title="FoodWise Home">
+          <span class="brand-icon" aria-hidden="true">
+            <i data-lucide="sprout"></i>
+          </span>
+          <span class="brand-text">FoodWise</span>
+        </a>
+        <button
+          type="button"
+          class="icon-btn sidebar-collapse-btn"
+          id="sidebar-collapse-btn"
+          title="Collapse sidebar"
+          aria-label="Collapse sidebar"
+        >
+          <i data-lucide="panel-left-close"></i>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item active" data-nav="dashboard">
+          <i data-lucide="layout-dashboard"></i>
+          <span class="nav-label">Dashboard</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="inventory">
+          <i data-lucide="package"></i>
+          <span class="nav-label">Inventory</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="expiry">
+          <i data-lucide="clock-alert"></i>
+          <span class="nav-label">Expiry &amp; Alerts</span>
+          <span class="nav-badge" id="nav-alert-badge" hidden>0</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="recipes">
+          <i data-lucide="chef-hat"></i>
+          <span class="nav-label">Recipe Suggestions</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="reports">
+          <i data-lucide="bar-chart-3"></i>
+          <span class="nav-label">Reports</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="settings">
+          <i data-lucide="settings"></i>
+          <span class="nav-label">Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="storage-indicator" id="mode-indicator" title="Active application mode">
+          <span class="status-dot demo" id="mode-dot"></span>
+          <span class="nav-label" id="mode-label">Checking mode...</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm reset-demo-btn" id="reset-demo-btn">
+          <i data-lucide="rotate-ccw"></i>
+          <span class="nav-label">Restore Demo Data</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button
+            type="button"
+            class="icon-btn mobile-menu-btn"
+            id="mobile-menu-btn"
+            aria-label="Open navigation menu"
+          >
+            <i data-lucide="menu"></i>
+          </button>
+          <div>
+            <h1 class="page-title" id="page-title">Dashboard</h1>
+            <p class="page-subtitle" id="page-subtitle">Overview of inventory, batch expiry, and waste tracking</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="topbar-usage-btn">
+            <i data-lucide="clipboard-minus"></i>
+            <span>Record Usage</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" id="topbar-add-item-btn">
+            <i data-lucide="plus"></i>
+            <span>Add Food Item</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="main-content" id="main-content" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-overlay" hidden aria-hidden="true">
+    <div class="modal-dialog" id="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-title">Modal</h2>
+        <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Close modal">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
