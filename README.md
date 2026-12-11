@@ -1,6 +1,6 @@
-# FoodWise — Food Waste Reduction & Expiry Management System
+# FoodWise 2.0 — Food Waste Reduction & Expiry Management System
 
-FoodWise is a complete, responsive food inventory, batch expiry, donation, and waste analytics web application built for grocery shops, food stores, and college canteens.
+FoodWise 2.0 is a complete, responsive food inventory, batch expiry, donation, and waste analytics web application built for grocery shops, food stores, and college canteens.
 
 **Live Demo (GitHub Pages):** `https://itz-jp27.github.io/Food-waste/` (`main` branch → `/docs`)
 

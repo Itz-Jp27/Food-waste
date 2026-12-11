@@ -252,18 +252,28 @@ function getIsoWeekKey(dateObj) {
   return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
 }
 
-export function computeReportsData(items, usageHistory, donations = []) {
+export function computeReportsData(items, usageHistory, donations = [], batches = []) {
   let totalConsumed = 0;
   let totalDiscarded = 0;
+  let actualSavedValue = 0;
+  let actualWasteValue = 0;
+
+  const batchPriceMap = new Map(
+    (batches || []).map((b) => [b.id, Number(b.purchasePrice || 0)])
+  );
 
   const categoryWasteMap = new Map();
   const monthlyMap = new Map();
   const dailyMap = new Map();
   const weeklyMap = new Map();
 
+  const activeDonations = donations.filter((d) => d.status !== "Cancelled");
   const totalDonated = Number(
-    donations.reduce((sum, d) => sum + Number(d.quantity || 0), 0).toFixed(2)
+    activeDonations.reduce((sum, d) => sum + Number(d.quantity || 0), 0).toFixed(2)
   );
+  for (const d of activeDonations) {
+    actualSavedValue += Number(d.quantity || 0) * (batchPriceMap.get(d.batchId) || 0);
+  }
 
   const enrichedUsage = [...usageHistory]
     .sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id.localeCompare(a.id))
@@ -283,13 +293,16 @@ export function computeReportsData(items, usageHistory, donations = []) {
       if (fullEntry.undone) return fullEntry;
 
       const qty = Number(entry.quantity || 0);
+      const price = batchPriceMap.get(entry.batchId) || 0;
       const dStr = entry.date || "";
       const monthKey = dStr.slice(0, 7);
 
       if (entry.type === "Consumed") {
         totalConsumed += qty;
+        actualSavedValue += qty * price;
       } else if (entry.type === "Discarded") {
         totalDiscarded += qty;
+        actualWasteValue += qty * price;
         categoryWasteMap.set(
           category,
           Number(((categoryWasteMap.get(category) || 0) + qty).toFixed(2))
@@ -327,7 +340,8 @@ export function computeReportsData(items, usageHistory, donations = []) {
     totalHandled > 0 ? Number(((totalDiscarded / totalHandled) * 100).toFixed(1)) : 0;
 
   const savedUnits = totalConsumed + totalDonated;
-  const estimatedMoneySaved = Number((savedUnits * 120).toFixed(2));
+  const estimatedMoneySaved = Number(actualSavedValue.toFixed(2));
+  const estimatedWasteValue = Number(actualWasteValue.toFixed(2));
   const estimatedCo2AvoidedKg = Number((savedUnits * 2.5).toFixed(2));
 
   const categoryWaste = Array.from(categoryWasteMap.entries())
@@ -365,6 +379,7 @@ export function computeReportsData(items, usageHistory, donations = []) {
       wastePercentage,
       totalTransactions: enrichedUsage.length,
       estimatedMoneySaved,
+      estimatedWasteValue,
       estimatedCo2AvoidedKg,
     },
     categoryWaste,

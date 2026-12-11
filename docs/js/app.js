@@ -18,6 +18,7 @@ import { startExpoGuidedTour } from "./components/tour.js";
 import { renderAuthScreen } from "./pages/auth.js";
 import { renderDashboardPage, getDynamicGreeting } from "./pages/dashboard.js";
 import { renderInventoryPage } from "./pages/inventory.js";
+import { renderOperationsPage } from "./pages/operations.js";
 import { renderExpiryPage } from "./pages/expiry.js";
 import { renderRecipesPage } from "./pages/recipes.js";
 import { renderRestockPage } from "./pages/restock.js";
@@ -37,6 +38,7 @@ const THEME_KEY = "foodwise_theme_v1";
 const ROUTES = {
   dashboard: { title: "Dashboard", render: renderDashboardPage },
   inventory: { title: "Inventory", render: renderInventoryPage },
+  operations: { title: "Operations", render: renderOperationsPage },
   expiry: { title: "Alerts & Expiry", render: renderExpiryPage },
   recipes: { title: "Recipes", render: renderRecipesPage },
   restock: { title: "Smart Restock Planner", render: renderRestockPage },
@@ -163,15 +165,26 @@ function updateHeaderUser(session) {
 function updateModeIndicator() {
   const mode = getActiveMode();
   const err = getBackendError();
+  const restoreBtn = document.getElementById("menu-restore-btn");
   modeDot.className = "status-dot";
   if (err) {
     modeDot.classList.add("error");
     modeLabel.textContent = "Backend Error";
   } else if (mode === "backend") {
     modeLabel.textContent = "Flask + SQLite";
+    if (restoreBtn) {
+      restoreBtn.disabled = true;
+      restoreBtn.style.opacity = "0.5";
+      restoreBtn.title = "Reset Demo Data is disabled in Backend Mode";
+    }
   } else {
     modeDot.classList.add("demo");
-    modeLabel.textContent = "Demo Mode";
+    modeLabel.textContent = "Demo Mode (Sample)";
+    if (restoreBtn) {
+      restoreBtn.disabled = false;
+      restoreBtn.style.opacity = "1";
+      restoreBtn.title = "Reset Demo Data";
+    }
   }
 }
 
@@ -442,16 +455,18 @@ document.getElementById("menu-settings-btn").addEventListener("click", () => {
 });
 document.getElementById("menu-restore-btn").addEventListener("click", () => {
   profileDropdown.hidden = true;
+  if (getActiveMode() === "backend") {
+    showToast("Reset Demo Data is disabled in Backend Mode to protect SQLite records.", "error");
+    return;
+  }
   modals.openConfirm({
-    title: "Restore Demo Data",
-    message: `Restore the initial sample data in ${
-      getActiveMode() === "backend" ? "the SQLite database" : "Demo Mode (localStorage)"
-    }? Any custom changes in this mode will be replaced.`,
-    confirmLabel: "Restore Demo Data",
+    title: "Reset Demo Data",
+    message: "Restore the initial 40-ingredient sample dataset in Demo Mode (localStorage)? Backend SQLite records are not affected.",
+    confirmLabel: "Reset Demo Data",
     danger: true,
     onConfirm: async () => {
       await apiClient.resetDemoData();
-      showToast("Demo data has been restored.");
+      showToast("Demo data has been reset.");
       await onDataChanged();
     },
   });

@@ -246,6 +246,9 @@ export async function renderReportsPage(container, { modals, showToast, onDataCh
           <button type="button" class="btn btn-secondary btn-sm" id="rep-export-csv-btn">
             <i data-lucide="download"></i><span>Download CSV</span>
           </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="rep-print-btn">
+            <i data-lucide="printer"></i><span>Print</span>
+          </button>
           <button type="button" class="btn btn-secondary btn-sm" id="rep-pdf-btn">
             <i data-lucide="file-down"></i><span>Download PDF</span>
           </button>
@@ -380,8 +383,140 @@ export async function renderReportsPage(container, { modals, showToast, onDataCh
     showToast("Report CSV downloaded.");
   });
 
+  document.getElementById("rep-print-btn").addEventListener("click", () => window.print());
+
   document.getElementById("rep-pdf-btn").addEventListener("click", () => {
-    window.print();
+    const JsPDFCtor = window.jspdf?.jsPDF;
+    if (!JsPDFCtor) {
+      window.print();
+      return;
+    }
+
+    const doc = new JsPDFCtor({ orientation: "portrait", unit: "mm", format: "a4" });
+    const titleMap = {
+      inventory: "Inventory Status Report",
+      waste: "Food Waste & Before/After Report",
+      consumption: "Consumption Report",
+      donation: "Food Rescue & Donation Report",
+      sustainability: "Sustainability Impact Report (SDG 12.3)",
+    };
+    const repTitle = titleMap[reportCategory] || "FoodWise Report";
+
+    // Header Banner
+    doc.setFillColor(27, 94, 58);
+    doc.rect(0, 0, 210, 26, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(17);
+    doc.text("FoodWise — Reduce • Track • Save", 14, 11);
+    doc.setFontSize(11);
+    doc.text(repTitle, 14, 19);
+
+    // Metadata
+    doc.setTextColor(60, 70, 85);
+    doc.setFontSize(9.5);
+    doc.text(`Generated: ${generatedStamp}`, 14, 34);
+    doc.text(`Period: ${formatDateDisplay(filterStart)} to ${formatDateDisplay(filterEnd)}`, 14, 39);
+    doc.text(`Data Source: ${activeMode === "backend" ? "Flask + SQLite (Backend Mode)" : "Demo Mode (Sample Data)"}`, 14, 44);
+
+    // Summary Statistics Table
+    doc.autoTable({
+      startY: 49,
+      head: [["Metric", "Value", "Notes"]],
+      body: [
+        ["Total Consumed", `${formatQty(summary.totalConsumed)} units`, "Recorded consumption"],
+        ["Total Discarded", `${formatQty(summary.totalDiscarded)} units`, `Waste %: ${summary.wastePercentage}%`],
+        ["Total Food Rescued", `${formatQty(summary.totalDonated)} units`, "Non-cancelled donations"],
+        ["Saved Value (Actual Prices)", `INR ${formatQty(summary.estimatedMoneySaved)}`, "From batch purchase_price"],
+        ["Wasted Value (Actual Prices)", `INR ${formatQty(summary.estimatedWasteValue || 0)}`, "From batch purchase_price"],
+        ["Est. CO2e Avoided", `${formatQty(summary.estimatedCo2AvoidedKg)} kg`, "Est. 2.5 kg CO2e / unit"],
+      ],
+      headStyles: { fillColor: [27, 94, 58] },
+      styles: { fontSize: 9 },
+    });
+
+    let nextY = doc.lastAutoTable.finalY + 8;
+
+    // Embed Chart if visible
+    const chartCanvas =
+      document.getElementById("chart-before-after") ||
+      document.getElementById("rep-cons-chart");
+    if (chartCanvas && nextY < 190) {
+      try {
+        const imgData = chartCanvas.toDataURL("image/png", 1.0);
+        doc.setFontSize(11);
+        doc.setTextColor(15, 23, 42);
+        doc.text("Visual Trend Summary", 14, nextY);
+        doc.addImage(imgData, "PNG", 14, nextY + 3, 180, 58);
+        nextY += 66;
+      } catch {
+        // Skip image if canvas tainted
+      }
+    }
+
+    // Main Data Table based on reportCategory
+    if (nextY > 235) {
+      doc.addPage();
+      nextY = 18;
+    }
+
+    if (reportCategory === "inventory") {
+      doc.autoTable({
+        startY: nextY,
+        head: [["Ingredient", "Category", "Available", "Min Stock", "Batches", "Status"]],
+        body: items.slice(0, 45).map((i) => [
+          i.name,
+          i.category,
+          `${formatQty(i.totalAvailable)} ${i.unit}`,
+          formatQty(i.minStock),
+          String(i.batchCount),
+          i.stockStatus.label,
+        ]),
+        headStyles: { fillColor: [27, 94, 58] },
+        styles: { fontSize: 8.5 },
+      });
+    } else if (reportCategory === "donation") {
+      doc.autoTable({
+        startY: nextY,
+        head: [["Date", "Item", "Batch", "Recipient", "Qty", "Status"]],
+        body: filteredDonations.map((d) => [
+          formatDateDisplay(d.donationDate),
+          d.itemName,
+          d.batchId || "-",
+          d.recipientOrg,
+          `${formatQty(d.quantity)} ${d.unit}`,
+          d.status,
+        ]),
+        headStyles: { fillColor: [27, 94, 58] },
+        styles: { fontSize: 8.5 },
+      });
+    } else {
+      doc.autoTable({
+        startY: nextY,
+        head: [["Date", "Food Item", "Batch", "Type", "Qty", "Reason"]],
+        body: filteredUsage.slice(0, 50).map((u) => [
+          formatDateDisplay(u.date),
+          u.itemName,
+          u.batchId,
+          u.type,
+          `${formatQty(u.quantity)} ${u.unit}`,
+          u.reason || "-",
+        ]),
+        headStyles: { fillColor: [27, 94, 58] },
+        styles: { fontSize: 8.5 },
+      });
+    }
+
+    // Page Numbers on every page
+    const pageCount = doc.internal.getNumberOfPages();
+    for (let p = 1; p <= pageCount; p++) {
+      doc.setPage(p);
+      doc.setFontSize(8.5);
+      doc.setTextColor(120, 130, 145);
+      doc.text(`FoodWise — Page ${p} of ${pageCount}`, 14, 290);
+    }
+
+    doc.save(`foodwise-${reportCategory}-report.pdf`);
+    showToast(`Downloaded foodwise-${reportCategory}-report.pdf`);
   });
 
   document.getElementById("rep-record-usage-btn").addEventListener("click", () => modals.openRecordUsageForm());

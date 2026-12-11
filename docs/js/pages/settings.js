@@ -158,20 +158,25 @@ export async function renderSettingsPage(container, { modals, showToast, onDataC
             <input type="file" id="set-restore-file" accept=".json" hidden />
           </label>
 
-          <button type="button" class="btn btn-secondary btn-sm" id="settings-restore-btn">
-            <i data-lucide="rotate-ccw"></i>
-            <span>Restore Demo Data</span>
-          </button>
-
           ${
             activeMode === "demo"
               ? `
+                <button type="button" class="btn btn-secondary btn-sm" id="settings-restore-btn">
+                  <i data-lucide="rotate-ccw"></i>
+                  <span>Reset Demo Data</span>
+                </button>
                 <button type="button" class="btn btn-danger btn-sm" id="set-clear-btn">
                   <i data-lucide="trash-2"></i>
                   <span>Clear Demo Data</span>
                 </button>
               `
-              : ""
+              : `
+                <button type="button" class="btn btn-secondary btn-sm" disabled title="Disabled in Backend Mode">
+                  <i data-lucide="lock"></i>
+                  <span>Reset Demo Data (Disabled in Backend Mode)</span>
+                </button>
+                <span class="cell-muted">Reset Demo Data is disabled in Backend Mode so your SQLite database records are never accidentally wiped.</span>
+              `
           }
         </div>
       </section>
@@ -241,17 +246,15 @@ export async function renderSettingsPage(container, { modals, showToast, onDataC
     }
   });
 
-  document.getElementById("settings-restore-btn").addEventListener("click", () => {
+  document.getElementById("settings-restore-btn")?.addEventListener("click", () => {
     modals.openConfirm({
-      title: "Restore Demo Data",
-      message: `Restore the initial sample data in ${
-        getActiveMode() === "backend" ? "the SQLite database" : "Demo Mode (localStorage)"
-      }? Any custom changes in this mode will be replaced.`,
-      confirmLabel: "Restore Demo Data",
+      title: "Reset Demo Data",
+      message: "Restore the original 40-ingredient demo dataset in Demo Mode (localStorage)? Any custom demo changes will be replaced. Backend Mode SQLite records are not affected.",
+      confirmLabel: "Reset Demo Data",
       danger: true,
       onConfirm: async () => {
         await apiClient.resetDemoData();
-        showToast("Demo data restored.");
+        showToast("Demo data has been reset.");
         await onDataChanged();
       },
     });

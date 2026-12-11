@@ -3,7 +3,8 @@
  * Mirrors the exact Flask REST API interface for offline / GitHub Pages use.
  */
 
-import { offsetDateISO, offsetMonthDateISO } from "../utils/dateUtils.js";
+import { offsetDateISO } from "../utils/dateUtils.js";
+import { buildReconciledDemoSeed } from "./demoSeed.js";
 import {
   enrichItems,
   sortBatchesFEFO,
@@ -14,71 +15,10 @@ import {
   computeRestockPlan,
 } from "../utils/domainUtils.js";
 
-const DEMO_STORAGE_KEY = "foodwise_demo_data_v1";
+const DEMO_STORAGE_KEY = "foodwise_demo_data_v2";
 
 function buildSeedData() {
-  const items = [
-    { id: "item-1", name: "Chicken", category: "Meat & Poultry", unit: "kg", minStock: 8, storageLocation: "Walk-in Freezer" },
-    { id: "item-2", name: "Tomatoes", category: "Produce", unit: "kg", minStock: 6, storageLocation: "Produce Chiller" },
-    { id: "item-3", name: "Potatoes", category: "Produce", unit: "kg", minStock: 10, storageLocation: "Dry Vegetable Rack" },
-    { id: "item-4", name: "Milk", category: "Dairy & Eggs", unit: "litre", minStock: 12, storageLocation: "Dairy Fridge" },
-    { id: "item-5", name: "Rice", category: "Grains & Dry Goods", unit: "kg", minStock: 15, storageLocation: "Dry Pantry" },
-    { id: "item-6", name: "Onions", category: "Produce", unit: "kg", minStock: 8, storageLocation: "Dry Vegetable Rack" },
-    { id: "item-7", name: "Bread", category: "Bakery", unit: "loaf", minStock: 10, storageLocation: "Bakery Shelf" },
-    { id: "item-8", name: "Eggs", category: "Dairy & Eggs", unit: "dozen", minStock: 5, storageLocation: "Dairy Fridge" },
-  ];
-
-  const batches = [
-    { id: "B-1001", itemId: "item-1", quantityReceived: 6, remainingQuantity: 3.5, receivedDate: offsetDateISO(-4), expiryDate: offsetDateISO(1) },
-    { id: "B-1002", itemId: "item-1", quantityReceived: 8, remainingQuantity: 6.5, receivedDate: offsetDateISO(-1), expiryDate: offsetDateISO(6) },
-    { id: "B-1003", itemId: "item-2", quantityReceived: 5, remainingQuantity: 1.5, receivedDate: offsetDateISO(-6), expiryDate: offsetDateISO(-1) },
-    { id: "B-1004", itemId: "item-2", quantityReceived: 4, remainingQuantity: 3, receivedDate: offsetDateISO(-3), expiryDate: offsetDateISO(0) },
-    { id: "B-1005", itemId: "item-3", quantityReceived: 12, remainingQuantity: 10, receivedDate: offsetDateISO(-5), expiryDate: offsetDateISO(14) },
-    { id: "B-1006", itemId: "item-3", quantityReceived: 15, remainingQuantity: 12, receivedDate: offsetDateISO(-2), expiryDate: offsetDateISO(21) },
-    { id: "B-1007", itemId: "item-4", quantityReceived: 10, remainingQuantity: 4, receivedDate: offsetDateISO(-3), expiryDate: offsetDateISO(2) },
-    { id: "B-1008", itemId: "item-4", quantityReceived: 6, remainingQuantity: 5, receivedDate: offsetDateISO(-1), expiryDate: offsetDateISO(5) },
-    { id: "B-1009", itemId: "item-5", quantityReceived: 25, remainingQuantity: 20, receivedDate: offsetDateISO(-20), expiryDate: offsetDateISO(90) },
-    { id: "B-1010", itemId: "item-5", quantityReceived: 15, remainingQuantity: 15, receivedDate: offsetDateISO(-5), expiryDate: offsetDateISO(120) },
-    { id: "B-1011", itemId: "item-6", quantityReceived: 5, remainingQuantity: 2, receivedDate: offsetDateISO(-10), expiryDate: offsetDateISO(3) },
-    { id: "B-1012", itemId: "item-6", quantityReceived: 5, remainingQuantity: 4, receivedDate: offsetDateISO(-2), expiryDate: offsetDateISO(18) },
-    { id: "B-1013", itemId: "item-7", quantityReceived: 6, remainingQuantity: 2, receivedDate: offsetDateISO(-5), expiryDate: offsetDateISO(-2) },
-    { id: "B-1014", itemId: "item-7", quantityReceived: 8, remainingQuantity: 6, receivedDate: offsetDateISO(-2), expiryDate: offsetDateISO(0) },
-    { id: "B-1015", itemId: "item-8", quantityReceived: 5, remainingQuantity: 3, receivedDate: offsetDateISO(-7), expiryDate: offsetDateISO(2) },
-    { id: "B-1016", itemId: "item-8", quantityReceived: 6, remainingQuantity: 6, receivedDate: offsetDateISO(-1), expiryDate: offsetDateISO(12) },
-  ];
-
-  const usageHistory = [
-    { id: "U-2001", itemId: "item-1", itemName: "Chicken", category: "Meat & Poultry", unit: "kg", batchId: "B-1001", type: "Consumed", quantity: 2.5, date: offsetDateISO(-2), reason: "Kitchen Prep", notes: "Canteen lunch curry prep", undone: false, undoneAt: null },
-    { id: "U-2002", itemId: "item-2", itemName: "Tomatoes", category: "Produce", unit: "kg", batchId: "B-1003", type: "Consumed", quantity: 2.5, date: offsetDateISO(-3), reason: "Kitchen Prep", notes: "Salad and sauce prep", undone: false, undoneAt: null },
-    { id: "U-2003", itemId: "item-2", itemName: "Tomatoes", category: "Produce", unit: "kg", batchId: "B-1003", type: "Discarded", quantity: 1, date: offsetDateISO(-1), reason: "Spoiled or rejected", notes: "Bruised / overripe units removed", undone: false, undoneAt: null },
-    { id: "U-2004", itemId: "item-4", itemName: "Milk", category: "Dairy & Eggs", unit: "litre", batchId: "B-1007", type: "Consumed", quantity: 6, date: offsetDateISO(-1), reason: "Beverage Service", notes: "Morning tea and coffee service", undone: false, undoneAt: null },
-    { id: "U-2005", itemId: "item-7", itemName: "Bread", category: "Bakery", unit: "loaf", batchId: "B-1013", type: "Discarded", quantity: 1, date: offsetDateISO(-1), reason: "Expired", notes: "Past recorded expiry date", undone: false, undoneAt: null },
-    { id: "U-2006", itemId: "item-5", itemName: "Rice", category: "Grains & Dry Goods", unit: "kg", batchId: "B-1009", type: "Consumed", quantity: 5, date: offsetMonthDateISO(-1, 18), reason: "Kitchen Prep", notes: "Monthly bulk kitchen usage", undone: false, undoneAt: null },
-    { id: "U-2007", itemId: "item-3", itemName: "Potatoes", category: "Produce", unit: "kg", batchId: "B-1005", type: "Consumed", quantity: 2, date: offsetMonthDateISO(-1, 22), reason: "Kitchen Prep", notes: "Side dish preparation", undone: false, undoneAt: null },
-    { id: "U-2008", itemId: "item-6", itemName: "Onions", category: "Produce", unit: "kg", batchId: "B-1011", type: "Discarded", quantity: 1.5, date: offsetMonthDateISO(-2, 14), reason: "Poor storage", notes: "Sprouted stock discarded", undone: false, undoneAt: null },
-    { id: "U-2009", itemId: "item-8", itemName: "Eggs", category: "Dairy & Eggs", unit: "dozen", batchId: "B-1015", type: "Consumed", quantity: 2, date: offsetMonthDateISO(-2, 20), reason: "Breakfast Service", notes: "Breakfast service", undone: false, undoneAt: null },
-  ];
-
-  const donations = [
-    { id: "D-3001", itemId: "item-5", batchId: "B-1009", itemName: "Rice", category: "Grains & Dry Goods", quantity: 5, unit: "kg", recipientOrg: "Campus Community Kitchen (Demo)", contactDetails: "demo-contact@example.com", donationDate: offsetDateISO(-4), status: "Completed", inventoryDeducted: false, notes: "Surplus unopened pack" },
-    { id: "D-3002", itemId: "item-3", batchId: "B-1005", itemName: "Potatoes", category: "Produce", quantity: 4, unit: "kg", recipientOrg: "City Food Share Trust (Demo)", contactDetails: "555-0142 (Demo)", donationDate: offsetDateISO(-1), status: "Pending collection", inventoryDeducted: false, notes: "Afternoon pickup" },
-  ];
-
-  const shoppingList = [
-    { id: "S-4001", name: "Milk", quantity: 10, unit: "litre", category: "Dairy & Eggs", purchased: false, notes: "Low-stock replenishment" },
-    { id: "S-4002", name: "Tomatoes", quantity: 8, unit: "kg", category: "Produce", purchased: false, notes: "Weekly canteen order" },
-  ];
-
-  return {
-    items,
-    batches,
-    usageHistory,
-    donations,
-    shoppingList,
-    restockHistory: [],
-    settings: { expiryAlertDays: 3 },
-    counters: { itemSeq: 9, batchSeq: 1017, usageSeq: 2010, donationSeq: 3003, shoppingSeq: 4003, restockSeq: 5001 },
-  };
+  return buildReconciledDemoSeed();
 }
 
 function loadStore() {
@@ -228,8 +168,12 @@ export const mockApi = {
 
     if (payload.initialBatch) {
       const qty = Number(payload.initialBatch.quantityReceived);
+      const purchasePrice = Number(payload.initialBatch.purchasePrice || 0);
       if (Number.isNaN(qty) || qty <= 0) {
         throw new Error("Initial batch quantity must be greater than zero.");
+      }
+      if (Number.isNaN(purchasePrice) || purchasePrice < 0) {
+        throw new Error("Purchase price cannot be negative.");
       }
       if (!payload.initialBatch.receivedDate || !payload.initialBatch.expiryDate) {
         throw new Error("Received date and expiry date are required for the initial batch.");
@@ -242,6 +186,8 @@ export const mockApi = {
         remainingQuantity: qty,
         receivedDate: payload.initialBatch.receivedDate,
         expiryDate: payload.initialBatch.expiryDate,
+        purchasePrice,
+        supplier: String(payload.initialBatch.supplier || "").trim(),
       });
     }
 
@@ -308,8 +254,12 @@ export const mockApi = {
     if (!item) throw new Error("Selected food item does not exist.");
 
     const qty = Number(payload.quantityReceived);
+    const purchasePrice = Number(payload.purchasePrice || 0);
     if (Number.isNaN(qty) || qty <= 0) {
       throw new Error("Quantity received must be greater than zero.");
+    }
+    if (Number.isNaN(purchasePrice) || purchasePrice < 0) {
+      throw new Error("Purchase price cannot be negative.");
     }
     if (!payload.receivedDate || !payload.expiryDate) {
       throw new Error("Received date and expiry date are required.");
@@ -322,6 +272,8 @@ export const mockApi = {
       remainingQuantity: qty,
       receivedDate: payload.receivedDate,
       expiryDate: payload.expiryDate,
+      purchasePrice,
+      supplier: String(payload.supplier || "").trim(),
     };
     store.batches.push(newBatch);
     saveStore(store);
@@ -334,8 +286,12 @@ export const mockApi = {
     if (idx === -1) throw new Error("Batch not found.");
 
     const remaining = Number(payload.remainingQuantity);
+    const purchasePrice = Number(payload.purchasePrice ?? store.batches[idx].purchasePrice ?? 0);
     if (Number.isNaN(remaining) || remaining < 0) {
       throw new Error("Remaining quantity cannot be negative.");
+    }
+    if (Number.isNaN(purchasePrice) || purchasePrice < 0) {
+      throw new Error("Purchase price cannot be negative.");
     }
 
     store.batches[idx] = {
@@ -343,6 +299,8 @@ export const mockApi = {
       remainingQuantity: remaining,
       receivedDate: payload.receivedDate || store.batches[idx].receivedDate,
       expiryDate: payload.expiryDate || store.batches[idx].expiryDate,
+      purchasePrice,
+      supplier: payload.supplier !== undefined ? String(payload.supplier).trim() : (store.batches[idx].supplier || ""),
     };
     saveStore(store);
     return store.batches[idx];
@@ -350,7 +308,7 @@ export const mockApi = {
 
   async getUsageHistory() {
     const store = loadStore();
-    return computeReportsData(store.items, store.usageHistory, store.donations).usageHistory;
+    return computeReportsData(store.items, store.usageHistory, store.donations, store.batches).usageHistory;
   },
 
   async recordUsage(payload) {
@@ -614,7 +572,7 @@ export const mockApi = {
 
   async getReports() {
     const store = loadStore();
-    return computeReportsData(store.items, store.usageHistory, store.donations || []);
+    return computeReportsData(store.items, store.usageHistory, store.donations || [], store.batches || []);
   },
 
   async getRecipeSuggestions() {

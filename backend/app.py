@@ -70,6 +70,8 @@ def serialize_batch(row, alert_days: int, item_row=None) -> dict:
         "remainingQuantity": row["remaining_quantity"],
         "receivedDate": row["received_date"],
         "expiryDate": row["expiry_date"],
+        "purchasePrice": row["purchase_price"] if "purchase_price" in row.keys() else 0,
+        "supplier": row["supplier"] if "supplier" in row.keys() else "",
         "expiryStatus": compute_expiry_status(row["expiry_date"], alert_days),
     }
     if item_row is not None:
@@ -172,8 +174,9 @@ def update_settings():
 
 @app.post("/api/reset-demo")
 def reset_demo():
-    reset_demo_data()
-    return jsonify({"reset": True})
+    return jsonify({
+        "error": "Reset Demo Data is disabled in Backend Mode to protect persistent SQLite database records."
+    }), 403
 
 
 # ---------------------------------------------------------------------------
@@ -229,13 +232,21 @@ def create_item():
             if not received_date or not expiry_date:
                 return jsonify({"error": "Received date and expiry date are required for the initial batch."}), 400
 
+            try:
+                purchase_price = float(initial_batch.get("purchasePrice", 0) or 0)
+            except (TypeError, ValueError):
+                return jsonify({"error": "Purchase price must be a valid number."}), 400
+            if purchase_price < 0:
+                return jsonify({"error": "Purchase price cannot be negative."}), 400
+            supplier = str(initial_batch.get("supplier") or "").strip()
+
             batch_id = next_id(conn, "batch", "B-")
             conn.execute(
                 """
-                INSERT INTO batches (id, item_id, quantity_received, remaining_quantity, received_date, expiry_date)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO batches (id, item_id, quantity_received, remaining_quantity, received_date, expiry_date, purchase_price, supplier)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (batch_id, item_id, qty, qty, received_date, expiry_date),
+                (batch_id, item_id, qty, qty, received_date, expiry_date, purchase_price, supplier),
             )
 
         conn.commit()
@@ -345,13 +356,17 @@ def create_batch():
 
     try:
         qty = float(payload.get("quantityReceived", 0))
+        purchase_price = float(payload.get("purchasePrice", 0) or 0)
     except (TypeError, ValueError):
-        return jsonify({"error": "Quantity received must be a valid number."}), 400
+        return jsonify({"error": "Quantity and purchase price must be valid numbers."}), 400
 
     if qty <= 0:
         return jsonify({"error": "Quantity received must be greater than zero."}), 400
+    if purchase_price < 0:
+        return jsonify({"error": "Purchase price cannot be negative."}), 400
     if not received_date or not expiry_date:
         return jsonify({"error": "Received date and expiry date are required."}), 400
+    supplier = str(payload.get("supplier") or "").strip()
 
     conn = get_connection()
     try:
@@ -362,10 +377,10 @@ def create_batch():
         batch_id = next_id(conn, "batch", "B-")
         conn.execute(
             """
-            INSERT INTO batches (id, item_id, quantity_received, remaining_quantity, received_date, expiry_date)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO batches (id, item_id, quantity_received, remaining_quantity, received_date, expiry_date, purchase_price, supplier)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (batch_id, item_id, qty, qty, received_date, expiry_date),
+            (batch_id, item_id, qty, qty, received_date, expiry_date, purchase_price, supplier),
         )
         conn.commit()
         return jsonify({
@@ -375,6 +390,8 @@ def create_batch():
             "remainingQuantity": qty,
             "receivedDate": received_date,
             "expiryDate": expiry_date,
+            "purchasePrice": purchase_price,
+            "supplier": supplier,
         }), 201
     finally:
         conn.close()
@@ -385,10 +402,13 @@ def update_batch(batch_id):
     payload = request.get_json(silent=True) or {}
     try:
         remaining = float(payload.get("remainingQuantity", 0))
+        purchase_price = float(payload.get("purchasePrice", 0) or 0)
     except (TypeError, ValueError):
-        return jsonify({"error": "Remaining quantity must be a valid number."}), 400
+        return jsonify({"error": "Remaining quantity and purchase price must be valid numbers."}), 400
     if remaining < 0:
         return jsonify({"error": "Remaining quantity cannot be negative."}), 400
+    if purchase_price < 0:
+        return jsonify({"error": "Purchase price cannot be negative."}), 400
 
     conn = get_connection()
     try:
@@ -398,14 +418,15 @@ def update_batch(batch_id):
 
         received_date = payload.get("receivedDate") or existing["received_date"]
         expiry_date = payload.get("expiryDate") or existing["expiry_date"]
+        supplier = str(payload.get("supplier", existing["supplier"] or "")).strip()
 
         conn.execute(
             """
             UPDATE batches
-            SET remaining_quantity = ?, received_date = ?, expiry_date = ?
+            SET remaining_quantity = ?, received_date = ?, expiry_date = ?, purchase_price = ?, supplier = ?
             WHERE id = ?
             """,
-            (remaining, received_date, expiry_date, batch_id),
+            (remaining, received_date, expiry_date, purchase_price, supplier, batch_id),
         )
         conn.commit()
         return jsonify({
@@ -415,6 +436,8 @@ def update_batch(batch_id):
             "remainingQuantity": remaining,
             "receivedDate": received_date,
             "expiryDate": expiry_date,
+            "purchasePrice": purchase_price,
+            "supplier": supplier,
         })
     finally:
         conn.close()
@@ -937,18 +960,27 @@ def get_reports():
         rows = conn.execute(
             "SELECT * FROM usage_history ORDER BY date DESC, id DESC"
         ).fetchall()
-        donated_row = conn.execute(
-            "SELECT COALESCE(SUM(quantity), 0) AS total FROM donations"
-        ).fetchone()
-        total_donated = round(float(donated_row["total"]), 2)
+        batch_prices = {
+            r["id"]: float(r["purchase_price"] or 0)
+            for r in conn.execute("SELECT id, purchase_price FROM batches").fetchall()
+        }
+        don_rows = conn.execute(
+            "SELECT batch_id, quantity, status FROM donations WHERE status != 'Cancelled'"
+        ).fetchall()
+        total_donated = round(sum(float(d["quantity"]) for d in don_rows), 2)
 
         total_consumed = 0.0
         total_discarded = 0.0
+        actual_saved_value = 0.0
+        actual_wasted_value = 0.0
         cat_waste = {}
         monthly = {}
         daily = {}
         weekly = {}
         history = []
+
+        for d in don_rows:
+            actual_saved_value += float(d["quantity"]) * batch_prices.get(d["batch_id"], 0.0)
 
         for r in rows:
             history.append(_serialize_usage(r))
@@ -956,14 +988,17 @@ def get_reports():
                 continue
 
             qty = float(r["quantity"])
+            price = batch_prices.get(r["batch_id"], 0.0)
             category = r["category"] or "Other"
             d_str = r["date"] or ""
             month_key = d_str[:7]
 
             if r["type"] == "Consumed":
                 total_consumed += qty
+                actual_saved_value += qty * price
             elif r["type"] == "Discarded":
                 total_discarded += qty
+                actual_wasted_value += qty * price
                 cat_waste[category] = round(cat_waste.get(category, 0.0) + qty, 2)
 
             if month_key:
@@ -995,9 +1030,10 @@ def get_reports():
         total_handled = total_consumed + total_discarded
         waste_pct = round((total_discarded / total_handled) * 100, 1) if total_handled > 0 else 0.0
 
-        # Estimated impact based on saved units (consumed + donated)
+        # Financial value calculated from actual batch purchase_price records
         saved_units = total_consumed + total_donated
-        estimated_money_saved = round(saved_units * 120.0, 2)
+        estimated_money_saved = round(actual_saved_value, 2)
+        estimated_waste_value = round(actual_wasted_value, 2)
         estimated_co2_avoided = round(saved_units * 2.5, 2)
 
         category_waste_list = sorted(
@@ -1033,6 +1069,7 @@ def get_reports():
                 "wastePercentage": waste_pct,
                 "totalTransactions": len(history),
                 "estimatedMoneySaved": estimated_money_saved,
+                "estimatedWasteValue": estimated_waste_value,
                 "estimatedCo2AvoidedKg": estimated_co2_avoided,
             },
             "categoryWaste": category_waste_list,
@@ -1324,6 +1361,8 @@ def export_backend_backup():
                 "remainingQuantity": r["remaining_quantity"],
                 "receivedDate": r["received_date"],
                 "expiryDate": r["expiry_date"],
+                "purchasePrice": r["purchase_price"],
+                "supplier": r["supplier"],
             }
             for r in conn.execute("SELECT * FROM batches").fetchall()
         ]
@@ -1396,8 +1435,8 @@ def restore_backend_backup():
             )
         for b in backup.get("batches", []):
             conn.execute(
-                "INSERT OR REPLACE INTO batches (id, item_id, quantity_received, remaining_quantity, received_date, expiry_date) VALUES (?, ?, ?, ?, ?, ?)",
-                (b["id"], b["itemId"], float(b["quantityReceived"]), float(b["remainingQuantity"]), b["receivedDate"], b["expiryDate"]),
+                "INSERT OR REPLACE INTO batches (id, item_id, quantity_received, remaining_quantity, received_date, expiry_date, purchase_price, supplier) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (b["id"], b["itemId"], float(b["quantityReceived"]), float(b["remainingQuantity"]), b["receivedDate"], b["expiryDate"], float(b.get("purchasePrice", 0) or 0), b.get("supplier", "")),
             )
         for u in backup.get("usageHistory", []):
             conn.execute(

@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="css/styles.css" />
   <script src="vendor/lucide.min.js" defer></script>
   <script src="vendor/chart.umd.min.js" defer></script>
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/jspdf.plugin.autotable.min.js" defer></script>
 </head>
 <body>
   <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
@@ -57,6 +59,10 @@
         <button type="button" class="nav-item" data-nav="inventory">
           <i data-lucide="package"></i>
           <span class="nav-label">Inventory</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="operations">
+          <i data-lucide="clipboard-check"></i>
+          <span class="nav-label">Operations</span>
         </button>
         <button type="button" class="nav-item" data-nav="recipes">
           <i data-lucide="chef-hat"></i>

@@ -192,9 +192,17 @@ export class ModalManager {
                   <label class="form-label" for="init-received">Purchase / Received Date <span class="required">*</span></label>
                   <input class="form-control" id="init-received" type="date" value="${today}" />
                 </div>
-                <div class="form-group full">
+                <div class="form-group">
                   <label class="form-label" for="init-expiry">Expiry Date <span class="required">*</span></label>
                   <input class="form-control" id="init-expiry" type="date" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="init-price">Purchase Price (₹/unit)</label>
+                  <input class="form-control" id="init-price" type="number" min="0" step="any" value="0" placeholder="e.g., 60" />
+                </div>
+                <div class="form-group full">
+                  <label class="form-label" for="init-supplier">Supplier (Optional)</label>
+                  <input class="form-control" id="init-supplier" type="text" placeholder="e.g., FreshFarm Co." />
                 </div>
               </div>
             `
@@ -257,15 +265,21 @@ export class ModalManager {
             const qty = Number(document.getElementById("init-qty").value);
             const receivedDate = document.getElementById("init-received").value;
             const expiryDate = document.getElementById("init-expiry").value;
+            const purchasePrice = Number(document.getElementById("init-price").value || 0);
+            const supplier = document.getElementById("init-supplier").value.trim();
             if (Number.isNaN(qty) || qty <= 0) {
               errEl.textContent = "Initial quantity must be greater than zero.";
+              return;
+            }
+            if (Number.isNaN(purchasePrice) || purchasePrice < 0) {
+              errEl.textContent = "Purchase price cannot be negative.";
               return;
             }
             if (!receivedDate || !expiryDate) {
               errEl.textContent = "Please select both received date and expiry date.";
               return;
             }
-            initialBatch = { quantityReceived: qty, receivedDate, expiryDate };
+            initialBatch = { quantityReceived: qty, receivedDate, expiryDate, purchasePrice, supplier };
           }
           await apiClient.createItem({
             name,
@@ -326,10 +340,18 @@ export class ModalManager {
               <label class="form-label" for="batch-received">Purchase / Received Date <span class="required">*</span></label>
               <input class="form-control" id="batch-received" type="date" required value="${today}" />
             </div>
-            <div class="form-group full">
+            <div class="form-group">
               <label class="form-label" for="batch-expiry">Expiry Date <span class="required">*</span></label>
               <input class="form-control" id="batch-expiry" type="date" required />
-              <span class="form-hint">Different expiry dates are always tracked as separate batches (FEFO).</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="batch-price">Purchase Price (₹/unit)</label>
+              <input class="form-control" id="batch-price" type="number" min="0" step="any" value="0" placeholder="e.g., 60" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="batch-supplier">Supplier (Optional)</label>
+              <input class="form-control" id="batch-supplier" type="text" placeholder="e.g., GrainMart" />
+              <span class="form-hint">Different expiry dates, prices, and suppliers are tracked per batch (FEFO).</span>
             </div>
           </div>
           <div class="form-error" id="batch-form-error" style="margin-top:10px;"></div>
@@ -351,9 +373,15 @@ export class ModalManager {
       const quantityReceived = Number(document.getElementById("batch-qty").value);
       const receivedDate = document.getElementById("batch-received").value;
       const expiryDate = document.getElementById("batch-expiry").value;
+      const purchasePrice = Number(document.getElementById("batch-price").value || 0);
+      const supplier = document.getElementById("batch-supplier").value.trim();
 
       if (Number.isNaN(quantityReceived) || quantityReceived <= 0) {
         errEl.textContent = "Quantity received must be greater than zero.";
+        return;
+      }
+      if (Number.isNaN(purchasePrice) || purchasePrice < 0) {
+        errEl.textContent = "Purchase price cannot be negative.";
         return;
       }
       if (!receivedDate || !expiryDate) {
@@ -367,6 +395,8 @@ export class ModalManager {
           quantityReceived,
           receivedDate,
           expiryDate,
+          purchasePrice,
+          supplier,
         });
         this.showToast(`Batch ${created.id} added.`);
         this.close();
@@ -395,6 +425,14 @@ export class ModalManager {
               <label class="form-label" for="eb-expiry">Expiry Date <span class="required">*</span></label>
               <input class="form-control" id="eb-expiry" type="date" required value="${escapeHtml(batch.expiryDate)}" />
             </div>
+            <div class="form-group">
+              <label class="form-label" for="eb-price">Purchase Price (₹/unit)</label>
+              <input class="form-control" id="eb-price" type="number" min="0" step="any" value="${Number(batch.purchasePrice || 0)}" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="eb-supplier">Supplier</label>
+              <input class="form-control" id="eb-supplier" type="text" value="${escapeHtml(batch.supplier || "")}" />
+            </div>
           </div>
           <div class="form-error" id="eb-error" style="margin-top:10px;"></div>
           <div class="form-actions">
@@ -414,9 +452,15 @@ export class ModalManager {
       const remainingQuantity = Number(document.getElementById("eb-remaining").value);
       const receivedDate = document.getElementById("eb-received").value;
       const expiryDate = document.getElementById("eb-expiry").value;
+      const purchasePrice = Number(document.getElementById("eb-price").value || 0);
+      const supplier = document.getElementById("eb-supplier").value.trim();
 
       if (Number.isNaN(remainingQuantity) || remainingQuantity < 0) {
         errEl.textContent = "Remaining quantity cannot be negative.";
+        return;
+      }
+      if (Number.isNaN(purchasePrice) || purchasePrice < 0) {
+        errEl.textContent = "Purchase price cannot be negative.";
         return;
       }
 
@@ -425,6 +469,8 @@ export class ModalManager {
           remainingQuantity,
           receivedDate,
           expiryDate,
+          purchasePrice,
+          supplier,
         });
         this.showToast(`Batch ${batch.id} updated.`);
         this.close();
@@ -459,9 +505,8 @@ export class ModalManager {
               <thead>
                 <tr>
                   <th>Batch ID</th>
-                  <th>Received Qty</th>
-                  <th>Remaining</th>
-                  <th>Received</th>
+                  <th>Received / Rem.</th>
+                  <th>Price &amp; Supplier</th>
                   <th>Expiry Date</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -473,9 +518,14 @@ export class ModalManager {
                     (b) => `
                     <tr>
                       <td class="cell-strong">${escapeHtml(b.id)}</td>
-                      <td>${formatQty(b.quantityReceived)} ${escapeHtml(item.unit)}</td>
-                      <td class="cell-strong">${formatQty(b.remainingQuantity)} ${escapeHtml(item.unit)}</td>
-                      <td>${formatDateDisplay(b.receivedDate)}</td>
+                      <td>
+                        <div class="cell-strong">${formatQty(b.remainingQuantity)} / ${formatQty(b.quantityReceived)} ${escapeHtml(item.unit)}</div>
+                        <div class="cell-muted">Rec: ${formatDateDisplay(b.receivedDate)}</div>
+                      </td>
+                      <td>
+                        <div>₹${formatQty(b.purchasePrice || 0)} / ${escapeHtml(item.unit)}</div>
+                        <div class="cell-muted">${escapeHtml(b.supplier || "—")}</div>
+                      </td>
                       <td>
                         <div>${formatDateDisplay(b.expiryDate)}</div>
                         <div class="cell-muted">${formatRelativeDays(b.expiryStatus.daysLeft)}</div>

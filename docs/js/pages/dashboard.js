@@ -6,7 +6,7 @@
 import { apiClient } from "../api/apiClient.js";
 import { getActiveMode } from "../api/modeManager.js";
 import { getDemoSession } from "../auth/demoAuth.js";
-import { mountAreaLineChart } from "../components/charts.js";
+import { mountAreaLineChart, renderCategoryProgressList } from "../components/charts.js";
 import { offsetDateISO } from "../utils/dateUtils.js";
 import { computeBeforeAfterComparison, computeWasteReasonInsights } from "../utils/domainUtils.js";
 import { escapeHtml, formatQty } from "../utils/formatUtils.js";
@@ -70,11 +70,12 @@ function getRecipeArt(name) {
 }
 
 export async function renderDashboardPage(container, { modals, navigate, refreshIcons }) {
-  const [data, reports, recipesData, donations] = await Promise.all([
+  const [data, reports, recipesData, donations, restockData] = await Promise.all([
     apiClient.getDashboard(),
     apiClient.getReports(),
     apiClient.getRecipeSuggestions(),
     apiClient.getDonations(),
+    apiClient.getRestockPlan(),
   ]);
 
   const session = getDemoSession();
@@ -135,6 +136,8 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
   }
 
   const popularRecipes = (recipesData.ingredients || []).slice(0, 3);
+  const restockTop = (restockData.recommendations || []).filter((r) => r.needsRestock).slice(0, 3);
+  const activeDonationsCount = donations.filter((d) => d.status !== "Cancelled").length;
 
   const chartSeries =
     wastePeriod === "weekly"
@@ -396,6 +399,80 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
           </div>
         </section>
       </div>
+
+      <!-- Waste Insights, Smart Restock & Food Rescue Overview -->
+      <div class="dash-mid-grid" style="margin-top:18px;margin-bottom:0;">
+        <section class="card">
+          <div class="card-header">
+            <div><h2 class="card-title"><i data-lucide="brain-circuit"></i> Waste Reason Distribution</h2></div>
+            <button type="button" class="btn btn-ghost btn-sm" id="dash-waste-all">Insights &rarr;</button>
+          </div>
+          <div class="card-body">
+            ${renderCategoryProgressList(wasteInsights.byReason.slice(0, 4), {
+              labelKey: "reason",
+              valueKey: "quantity",
+              subLabelFn: (r) => `${formatQty(r.quantity)} discarded`,
+              barColor: "#d97706",
+              emptyText: "No discard reasons recorded.",
+            })}
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <div><h2 class="card-title"><i data-lucide="calendar-check-2"></i> Smart Restock Suggestions</h2></div>
+            <button type="button" class="btn btn-ghost btn-sm" id="dash-restock-all">Planner &rarr;</button>
+          </div>
+          <div class="card-body">
+            ${
+              restockTop.length === 0
+                ? `<div class="empty-state" style="padding:16px;"><p>All items are sufficiently stocked.</p></div>`
+                : `
+                  <div class="activity-list">
+                    ${restockTop
+                      .map(
+                        (r) => `
+                        <div class="activity-item">
+                          <div class="activity-main">
+                            <div class="activity-title">${escapeHtml(r.name)}</div>
+                            <div class="activity-meta">${formatQty(r.currentStock)} / ${formatQty(r.minStock)} ${escapeHtml(r.unit)}</div>
+                          </div>
+                          <span class="badge badge-soon">Order ${formatQty(r.suggestedQty)} ${escapeHtml(r.unit)}</span>
+                        </div>
+                      `
+                      )
+                      .join("")}
+                  </div>
+                `
+            }
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <div><h2 class="card-title"><i data-lucide="heart-handshake"></i> Food Rescue &amp; Sustainability</h2></div>
+            <button type="button" class="btn btn-ghost btn-sm" id="dash-rescue-all">Rescue &rarr;</button>
+          </div>
+          <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;font-size:13px;">
+              <span class="cell-muted">Food Rescued (${activeDonationsCount} active)</span>
+              <strong>${formatQty(summary.totalDonatedQty)} units</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;">
+              <span class="cell-muted">Consumed Utilization</span>
+              <strong>${formatQty(summary.totalConsumedQty)} units</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;">
+              <span class="cell-muted">Saved Value (Actual Prices)</span>
+              <strong style="color:var(--green-primary);">₹${formatQty(reports.summary.estimatedMoneySaved)}</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;">
+              <span class="cell-muted">Est. CO₂e Avoided</span>
+              <strong>${formatQty(reports.summary.estimatedCo2AvoidedKg)} kg</strong>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   `;
 
@@ -437,6 +514,9 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
   document.getElementById("dash-alerts-all").addEventListener("click", () => navigate("expiry"));
   document.getElementById("dash-recipes-all").addEventListener("click", () => navigate("recipes"));
   document.getElementById("dash-impact-all").addEventListener("click", () => navigate("reports"));
+  document.getElementById("dash-waste-all")?.addEventListener("click", () => navigate("waste"));
+  document.getElementById("dash-restock-all")?.addEventListener("click", () => navigate("restock"));
+  document.getElementById("dash-rescue-all")?.addEventListener("click", () => navigate("donations"));
 
   container.querySelectorAll(".dash-view-recipe-btn").forEach((btn) => {
     btn.addEventListener("click", () => navigate("recipes"));
