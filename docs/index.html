@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FoodWise — Reduce • Track • Save</title>
+  <meta name="description" content="FoodWise helps grocery stores, food shops, and college canteens track batch expiry dates (FEFO), reduce food waste, manage donations, and plan smart restocking." />
+  <meta property="og:title" content="FoodWise — Food Waste Reduction &amp; Expiry Management" />
+  <meta property="og:description" content="Smart FEFO inventory, batch expiry alerts, recipe suggestions, restock planner, donations, and waste analytics." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231B5E3A'/%3E%3Cpath d='M16 24V13M16 13c0-4 3.5-7 7-7 0 3.5-3 7-7 7zm0 3c0-3.5-3-6-6-6 0 3 2.5 6 6 6z' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="vendor/lucide.min.js" defer></script>
+  <script src="vendor/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+
+  <!-- Demo Authentication Shell -->
+  <div class="auth-shell" id="auth-shell" hidden>
+    <div class="auth-bg-accent one" aria-hidden="true"></div>
+    <div class="auth-bg-accent two" aria-hidden="true"></div>
+    <div class="auth-container" id="auth-container"></div>
+  </div>
+
+  <!-- Main Application Shell -->
+  <div class="app-shell" id="app-shell" hidden>
+    <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="Main Navigation">
+      <div class="sidebar-header">
+        <a href="#dashboard" class="brand" data-nav="dashboard" title="FoodWise Dashboard">
+          <span class="brand-icon" aria-hidden="true">
+            <i data-lucide="leaf"></i>
+          </span>
+          <div class="brand-text-wrap">
+            <span class="brand-text">FoodWise</span>
+            <span class="brand-tagline">Reduce &bull; Track &bull; Save</span>
+          </div>
+        </a>
+        <button
+          type="button"
+          class="icon-btn sidebar-collapse-btn"
+          id="sidebar-collapse-btn"
+          title="Collapse sidebar"
+          aria-label="Collapse sidebar"
+        >
+          <i data-lucide="panel-left-close"></i>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item active" data-nav="dashboard">
+          <i data-lucide="home"></i>
+          <span class="nav-label">Dashboard</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="inventory">
+          <i data-lucide="package"></i>
+          <span class="nav-label">Inventory</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="recipes">
+          <i data-lucide="chef-hat"></i>
+          <span class="nav-label">Recipes</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="reports">
+          <i data-lucide="bar-chart-3"></i>
+          <span class="nav-label">Analytics &amp; Reports</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="waste">
+          <i data-lucide="brain-circuit"></i>
+          <span class="nav-label">Waste Insights</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="forecast">
+          <i data-lucide="trending-up"></i>
+          <span class="nav-label">Forecasting</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="expiry">
+          <i data-lucide="bell"></i>
+          <span class="nav-label">Alerts</span>
+          <span class="nav-badge" id="nav-alert-badge" hidden>0</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="restock">
+          <i data-lucide="calendar-check-2"></i>
+          <span class="nav-label">Smart Planner</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="qr">
+          <i data-lucide="qr-code"></i>
+          <span class="nav-label">QR Scanner</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="donations">
+          <i data-lucide="heart-handshake"></i>
+          <span class="nav-label">Food Rescue</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="shopping">
+          <i data-lucide="shopping-cart"></i>
+          <span class="nav-label">Shopping List</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="backup">
+          <i data-lucide="database-backup"></i>
+          <span class="nav-label">Backup &amp; Restore</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="settings">
+          <i data-lucide="settings"></i>
+          <span class="nav-label">Settings</span>
+        </button>
+      </nav>
+
+      <!-- Sustainability Card + Live Glassmorphism Clock -->
+      <div class="sidebar-footer">
+        <div class="greener-card" id="greener-card">
+          <div class="greener-art" aria-hidden="true">
+            <svg viewBox="0 0 180 62" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M0 54C32 38 64 42 96 48C128 54 156 36 180 44V62H0V54Z" fill="rgba(27,94,58,0.12)"/>
+              <circle cx="90" cy="28" r="18" fill="rgba(5,150,105,0.16)" stroke="rgba(27,94,58,0.35)" stroke-width="1.2"/>
+              <path d="M90 38V20M90 20C90 14 95 11 99 11C99 16 95 20 90 20ZM90 26C90 21 85 18 81 18C81 23 85 26 90 26Z" stroke="#1B5E3A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M24 38C24 32 30 28 34 28C34 34 29 38 24 38Z" fill="rgba(5,150,105,0.35)"/>
+              <path d="M150 34C150 28 156 24 160 24C160 30 155 34 150 34Z" fill="rgba(5,150,105,0.35)"/>
+            </svg>
+          </div>
+          <div class="greener-title">Together for a Greener Tomorrow</div>
+
+          <div class="glass-clock" aria-label="Live local clock">
+            <div class="glass-clock-top">
+              <i data-lucide="clock"></i>
+              <span class="glass-clock-time" id="clock-time">--:--:--</span>
+            </div>
+            <div class="glass-clock-sub" id="clock-date-day">Loading date...</div>
+          </div>
+        </div>
+
+        <div class="storage-indicator" id="mode-indicator" title="Active application mode">
+          <span class="status-dot demo" id="mode-dot"></span>
+          <span class="nav-label" id="mode-label">Checking mode...</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button
+            type="button"
+            class="icon-btn mobile-menu-btn"
+            id="mobile-menu-btn"
+            aria-label="Open navigation menu"
+          >
+            <i data-lucide="menu"></i>
+          </button>
+
+          <form class="header-search-form" id="header-search-form" role="search">
+            <i data-lucide="search"></i>
+            <input
+              type="search"
+              id="header-search-input"
+              class="header-search-input"
+              placeholder="Search ingredients, recipes..."
+              aria-label="Search ingredients and recipes"
+            />
+          </form>
+        </div>
+
+        <div class="topbar-right">
+          <button type="button" class="btn btn-secondary btn-sm" id="expo-tour-btn" title="1-Click Expo Guided Tour">
+            <i data-lucide="compass"></i>
+            <span>Expo Tour</span>
+          </button>
+
+          <button type="button" class="btn btn-primary btn-sm" id="topbar-add-item-btn">
+            <i data-lucide="plus"></i>
+            <span>Add Item</span>
+          </button>
+
+          <!-- Notification Center -->
+          <div class="notif-wrapper">
+            <button type="button" class="icon-btn" id="notif-btn" aria-label="Open notification center" title="Notifications">
+              <i data-lucide="bell"></i>
+              <span class="notif-count-badge" id="notif-count-badge" hidden>0</span>
+            </button>
+            <div class="notif-dropdown" id="notif-dropdown" hidden>
+              <div class="notif-header">
+                <strong style="font-size:13.5px;">Notification Center</strong>
+                <button type="button" class="btn btn-ghost btn-sm" id="notif-view-all-btn">View All</button>
+              </div>
+              <div class="notif-list" id="notif-list"></div>
+            </div>
+          </div>
+
+          <!-- Theme Toggle -->
+          <button type="button" class="icon-btn" id="theme-toggle-btn" aria-label="Toggle dark or light theme" title="Toggle Dark/Light Mode">
+            <i data-lucide="moon" id="theme-toggle-icon"></i>
+          </button>
+
+          <!-- User Profile Dropdown -->
+          <div class="profile-dropdown-wrap">
+            <button type="button" class="header-profile-btn" id="header-profile-btn" aria-expanded="false">
+              <span class="avatar-circle" id="header-user-initials">FW</span>
+              <span class="header-user-name" id="header-user-name">Demo User</span>
+              <i data-lucide="chevron-down" style="width:14px;height:14px;color:var(--text-muted);"></i>
+            </button>
+            <div class="profile-dropdown" id="profile-dropdown" hidden>
+              <div class="profile-dropdown-head">
+                <div class="cell-strong" id="dropdown-user-name">Demo User</div>
+                <div class="cell-muted" id="dropdown-user-email">demo@foodwise.local</div>
+              </div>
+              <button type="button" class="profile-menu-item" id="menu-profile-btn">
+                <i data-lucide="user-circle"></i><span>Profile &amp; Account</span>
+              </button>
+              <button type="button" class="profile-menu-item" id="menu-settings-btn">
+                <i data-lucide="settings"></i><span>Account Settings</span>
+              </button>
+              <button type="button" class="profile-menu-item" id="menu-restore-btn">
+                <i data-lucide="rotate-ccw"></i><span>Restore Demo Data</span>
+              </button>
+              <div style="height:1px;background:var(--border-color);margin:4px 0;"></div>
+              <button type="button" class="profile-menu-item danger" id="menu-logout-btn">
+                <i data-lucide="log-out"></i><span>Log Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Mobile Live Clock Strip (visible on <=768px) -->
+      <div class="mobile-clock-strip" aria-label="Mobile live local clock">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <i data-lucide="clock" style="width:14px;height:14px;color:var(--green-primary);"></i>
+          <strong id="mobile-clock-time">--:--:--</strong>
+        </div>
+        <span class="cell-muted" id="mobile-clock-date">Loading...</span>
+      </div>
+
+      <main class="main-content" id="main-content" tabindex="-1"></main>
+
+      <footer class="app-footer">
+        <div>
+          <strong>FoodWise</strong> &copy; 2026 &mdash; Food Waste Reduction &amp; Expiry Management System
+        </div>
+        <div class="footer-links">
+          <button type="button" class="footer-link-btn" id="footer-faq-btn">FAQ &amp; Help</button>
+          <button type="button" class="footer-link-btn" id="footer-safety-btn">Safety Disclaimer</button>
+          <button type="button" class="footer-link-btn" data-nav="settings">System Mode</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Floating Help & Back-to-Top -->
+  <div class="floating-actions no-print">
+    <button type="button" class="floating-btn" id="back-to-top-btn" hidden aria-label="Back to top" title="Back to top">
+      <i data-lucide="arrow-up"></i>
+    </button>
+    <button type="button" class="floating-btn" id="floating-help-btn" aria-label="Help and FAQ" title="Help &amp; FAQ">
+      <i data-lucide="help-circle"></i>
+    </button>
+  </div>
+
+  <!-- Modal Container -->
+  <div class="modal-overlay" id="modal-overlay" hidden aria-hidden="true">
+    <div class="modal-dialog" id="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-title">Modal</h2>
+        <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Close modal">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
