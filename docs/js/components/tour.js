@@ -6,42 +6,47 @@
 const TOUR_STEPS = [
   {
     route: "dashboard",
-    title: "1. Dashboard Overview",
-    desc: "Live KPI cards, dynamic greeting, Waste Analytics, Quick Actions, Recent Alerts, Popular Recipes, and Before & After Impact.",
+    title: "1. 3D Dashboard Overview",
+    desc: "Interactive 3D Eco-Globe, 3D perspective tilt KPI cards, Waste Analytics, Quick Actions, Priority Alerts, and 3D Flip Recipe Cards.",
+  },
+  {
+    route: "pantry3d",
+    title: "2. 3D Pantry & Storage Twin",
+    desc: "Orbit and zoom your storage racks in 3D, spot expiring crates by color, and consume or inspect FEFO batches directly.",
   },
   {
     route: "inventory",
-    title: "2. Inventory & FEFO Batches",
+    title: "3. Inventory & FEFO Batches",
     desc: "Manage food items, storage locations, search/sort/filter, CSV export, and inspect FEFO-sorted batches per item.",
   },
   {
     route: "expiry",
-    title: "3. Smart Expiry & Calendar",
+    title: "4. Smart Expiry & Calendar",
     desc: "Track Today, Tomorrow, 3-day, 7-day, and past-expiry batches with a visual Expiry Calendar and configurable alert window.",
   },
   {
     route: "restock",
-    title: "4. Smart Restock Planner",
+    title: "5. Smart Restock Planner",
     desc: "Transparent rule-based restock calculations comparing usable stock, minimum stock, pending purchases, and consumption history.",
   },
   {
     route: "recipes",
-    title: "5. Near-Expiry Recipe Suggestions",
-    desc: "Prioritizes non-expired ingredients nearing expiry with prep checklists, favorites, and YouTube recipe search.",
+    title: "6. 3D Near-Expiry Recipe Cards",
+    desc: "3D flip cards for near-expiry ingredients with zero-waste prep checklists, favorites, and YouTube recipe search.",
   },
   {
     route: "donations",
-    title: "6. Food Donations & Rescue",
+    title: "7. Food Donations & Rescue",
     desc: "Record surplus food donations, recipient organizations, pickup status, and donation history.",
   },
   {
     route: "qr",
-    title: "7. Demo QR Scanner Preview",
-    desc: "Interactive preview demonstrating how QR batch scanning will identify stock in a future release.",
+    title: "8. 3D QR Label Studio",
+    desc: "Generate 3D hologram QR labels for any batch, simulate scanning, and jump straight to FEFO inspection or usage logging.",
   },
   {
     route: "reports",
-    title: "8. Before & After Waste Analytics",
+    title: "9. Before & After Waste Analytics",
     desc: "Compare two date periods to measure waste reduction, view category charts, export CSV/PDF, or undo usage entries.",
   },
 ];

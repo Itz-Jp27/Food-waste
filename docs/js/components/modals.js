@@ -722,7 +722,7 @@ export class ModalManager {
 
     typeSelect.addEventListener("change", () => {
       if (typeSelect.value === "Discarded") {
-        reasonSelect.value = "Past Expiry Date";
+        reasonSelect.value = "Expired";
       } else {
         reasonSelect.value = "Kitchen Prep";
       }

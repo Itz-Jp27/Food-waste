@@ -10,6 +10,7 @@ import {
   completeDemoPasswordReset,
 } from "../auth/demoAuth.js";
 import { escapeHtml } from "../utils/formatUtils.js";
+import { mountAuthBackdrop3D, destroyScene } from "../components/scene3d.js";
 
 function evaluateStrength(pw) {
   let score = 0;
@@ -269,6 +270,18 @@ export function renderAuthScreen(container, { onAuthenticated, showToast, refres
     }
 
     container.innerHTML = `${brandPanel}<div class="auth-form-panel">${formHtml}</div>`;
+    const authShell = document.getElementById("auth-shell");
+    if (authShell) {
+      let bgCanvas = document.getElementById("auth-3d-canvas");
+      if (!bgCanvas) {
+        bgCanvas = document.createElement("canvas");
+        bgCanvas.id = "auth-3d-canvas";
+        bgCanvas.className = "auth-3d-canvas";
+        bgCanvas.setAttribute("aria-hidden", "true");
+        authShell.prepend(bgCanvas);
+      }
+      mountAuthBackdrop3D(bgCanvas);
+    }
     wirePasswordToggles(container);
     refreshIcons();
 
@@ -279,6 +292,7 @@ export function renderAuthScreen(container, { onAuthenticated, showToast, refres
         btn.innerHTML = `<span>Starting Demo Session...</span>`;
         const session = startQuickDemoSession();
         playLoginTransition(session.name, () => {
+          destroyScene("auth-3d-canvas");
           showToast(`Welcome, ${session.name}!`);
           onAuthenticated(session);
         });
@@ -307,6 +321,7 @@ export function renderAuthScreen(container, { onAuthenticated, showToast, refres
           btn.disabled = true;
           const session = loginDemoUser({ email, password, remember });
           playLoginTransition(session.name, () => {
+            destroyScene("auth-3d-canvas");
             showToast(`Signed in as ${session.name}.`);
             onAuthenticated(session);
           });

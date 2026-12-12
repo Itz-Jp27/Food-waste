@@ -13,6 +13,7 @@ import {
   getBackendError,
 } from "../api/modeManager.js";
 import { UNITS } from "../utils/domainUtils.js";
+import { get3DFxMode, set3DFxMode } from "../components/tilt3d.js";
 import { escapeHtml } from "../utils/formatUtils.js";
 
 const PREFS_KEY = "foodwise_ui_prefs_v1";
@@ -36,6 +37,7 @@ export async function renderSettingsPage(container, { modals, showToast, onDataC
   const backendError = getBackendError();
   const uiPrefs = getUiPrefs();
   const theme = getTheme();
+  const fxMode = get3DFxMode();
 
   let alertDays = 3;
   try {
@@ -109,6 +111,18 @@ export async function renderSettingsPage(container, { modals, showToast, onDataC
                 <i data-lucide="${theme === "dark" ? "sun" : "moon"}"></i>
                 <span>Toggle Theme</span>
               </button>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border-color);gap:10px;flex-wrap:wrap;">
+              <div>
+                <div class="cell-strong">3D Animations &amp; Visual Depth</div>
+                <div class="cell-muted">Control 3D Eco-Globe, 3D Pantry Twin, perspective tilt &amp; flip cards</div>
+              </div>
+              <select class="form-control" id="set-3d-fx-select" style="width:auto;min-width:140px;" aria-label="3D Animation Intensity">
+                <option value="full" ${fxMode === "full" ? "selected" : ""}>Full 3D</option>
+                <option value="subtle" ${fxMode === "subtle" ? "selected" : ""}>Subtle 3D</option>
+                <option value="off" ${fxMode === "off" ? "selected" : ""}>Off (2D)</option>
+              </select>
             </div>
 
             <form id="settings-prefs-form">
@@ -198,6 +212,13 @@ export async function renderSettingsPage(container, { modals, showToast, onDataC
   });
 
   document.getElementById("set-theme-btn").addEventListener("click", () => toggleTheme());
+
+  document.getElementById("set-3d-fx-select")?.addEventListener("change", async (e) => {
+    const next = set3DFxMode(e.target.value);
+    window.dispatchEvent(new CustomEvent("foodwise:3dfx-changed", { detail: next }));
+    showToast(`3D Animations set to: ${next.toUpperCase()}`);
+    await onDataChanged();
+  });
 
   document.getElementById("settings-prefs-form").addEventListener("submit", async (e) => {
     e.preventDefault();

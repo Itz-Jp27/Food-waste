@@ -1,13 +1,15 @@
 /**
- * FoodWise Redesigned Dashboard Page
- * Matches the Emerald SaaS sustainability reference layout with real, live-calculated data.
+ * FoodWise 3D — Redesigned Dashboard Page
+ * Features 3D Eco-Globe Hero, 3D Tilt KPI Cards, 3D Flip Recipe Cards, Quick Actions, and Live Analytics.
  */
 
 import { apiClient } from "../api/apiClient.js";
 import { getActiveMode } from "../api/modeManager.js";
 import { getDemoSession } from "../auth/demoAuth.js";
 import { mountAreaLineChart, renderCategoryProgressList } from "../components/charts.js";
-import { offsetDateISO } from "../utils/dateUtils.js";
+import { mountEcoGlobe3D } from "../components/scene3d.js";
+import { wire3DFlipCards } from "../components/tilt3d.js";
+import { getTodayISO, offsetDateISO } from "../utils/dateUtils.js";
 import { computeBeforeAfterComparison, computeWasteReasonInsights } from "../utils/domainUtils.js";
 import { escapeHtml, formatQty } from "../utils/formatUtils.js";
 
@@ -31,7 +33,7 @@ function animateCounters(root) {
       el.textContent = `${formatQty(target)}${suffix}`;
       return;
     }
-    const duration = 500;
+    const duration = 550;
     const start = performance.now();
     const isFloat = !Number.isInteger(target);
 
@@ -54,22 +56,51 @@ function getRecipeArt(name) {
   let bg = "#ecfdf5";
   let accent = "#059669";
   let emoji = "🥗";
-  if (n.includes("chicken")) { bg = "#fff7ed"; accent = "#ea580c"; emoji = "🍗"; }
-  else if (n.includes("tomato")) { bg = "#fef2f2"; accent = "#dc2626"; emoji = "🍅"; }
-  else if (n.includes("milk")) { bg = "#eff6ff"; accent = "#2563eb"; emoji = "🥛"; }
-  else if (n.includes("egg")) { bg = "#fffbeb"; accent = "#d97706"; emoji = "🍳"; }
-  else if (n.includes("bread")) { bg = "#fefce8"; accent = "#ca8a04"; emoji = "🍞"; }
-  else if (n.includes("onion") || n.includes("potato")) { bg = "#f0fdf4"; accent = "#15803d"; emoji = "🧅"; }
+  let tip = "Sauté gently with herbs, garlic, and olive oil for a quick zero-waste bowl.";
+  if (n.includes("chicken")) {
+    bg = "#fff7ed";
+    accent = "#ea580c";
+    emoji = "🍗";
+    tip = "Slice evenly and stir-fry or roast at 200°C for 18 mins with pantry spices.";
+  } else if (n.includes("tomato")) {
+    bg = "#fef2f2";
+    accent = "#dc2626";
+    emoji = "🍅";
+    tip = "Simmer into a rich 15-min pasta sauce or tangy soup base to preserve freshness.";
+  } else if (n.includes("milk")) {
+    bg = "#eff6ff";
+    accent = "#2563eb";
+    emoji = "🥛";
+    tip = "Whisk into pancake batter, creamy porridge, or homemade paneer/smoothies.";
+  } else if (n.includes("egg")) {
+    bg = "#fffbeb";
+    accent = "#d97706";
+    emoji = "🍳";
+    tip = "Fold into a veggie frittata or fried rice using leftover produce.";
+  } else if (n.includes("bread")) {
+    bg = "#fefce8";
+    accent = "#ca8a04";
+    emoji = "🍞";
+    tip = "Cube and toast into garlic croutons or bake into warm bread pudding.";
+  } else if (n.includes("onion") || n.includes("potato")) {
+    bg = "#f0fdf4";
+    accent = "#15803d";
+    emoji = "🧅";
+    tip = "Caramelize or pan-roast with cumin and turmeric for batch meal prep.";
+  }
 
-  return `
-    <div style="height:82px;border-radius:8px;background:${bg};border:1px solid var(--border-color);display:flex;align-items:center;justify-content:center;font-size:34px;position:relative;overflow:hidden;">
-      <span>${emoji}</span>
-      <span style="position:absolute;bottom:6px;right:8px;font-size:10px;font-weight:600;color:${accent};background:rgba(255,255,255,0.85);padding:2px 6px;border-radius:4px;">Near Expiry</span>
-    </div>
-  `;
+  return {
+    tip,
+    html: `
+      <div style="height:76px;border-radius:8px;background:${bg};border:1px solid var(--border-color);display:flex;align-items:center;justify-content:center;font-size:32px;position:relative;overflow:hidden;">
+        <span>${emoji}</span>
+        <span style="position:absolute;bottom:6px;right:8px;font-size:10px;font-weight:700;color:${accent};background:rgba(255,255,255,0.9);padding:2px 6px;border-radius:4px;">Near Expiry</span>
+      </div>
+    `,
+  };
 }
 
-export async function renderDashboardPage(container, { modals, navigate, refreshIcons }) {
+export async function renderDashboardPage(container, { modals, navigate, showToast, onDataChanged, refreshIcons }) {
   const [data, reports, recipesData, donations, restockData] = await Promise.all([
     apiClient.getDashboard(),
     apiClient.getReports(),
@@ -104,6 +135,12 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
   const ringOffset = ringCircumference * (1 - ringPct / 100);
   const isDecrease = (impact.percentageChange ?? 0) >= 0;
 
+  // Sustainability score & impact estimates
+  const ecoScore = Math.max(12, Math.min(100, Math.round(100 - (reports.summary.wastePercentage || 0))));
+  const savedUnits = Number(summary.totalConsumedQty || 0) + Number(summary.totalDonatedQty || 0);
+  const estMealsRescued = Math.round(Number(summary.totalDonatedQty || 0) * 2.2);
+  const estWaterSavedL = Math.round(savedUnits * 450);
+
   // Build alerts list (expiring + low stock + recent activity)
   const alertsList = [];
   for (const b of attentionBatches.slice(0, 2)) {
@@ -113,6 +150,7 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
       icon: "alert-triangle",
       badgeClass: b.expiryStatus.badgeClass,
       route: "expiry",
+      batch: b,
     });
   }
   for (const item of lowStockItems.slice(0, 1)) {
@@ -148,32 +186,39 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
 
   container.innerHTML = `
     <div class="page-enter">
-      <!-- Dynamic Welcome Banner -->
-      <section class="welcome-banner" aria-label="Welcome banner">
-        <div style="min-width:0;">
+      <!-- Dynamic 3D Welcome Banner with Interactive Eco-Globe -->
+      <section class="welcome-banner welcome-banner-3d" aria-label="Welcome banner">
+        <div style="min-width:0;flex:1;">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
             <span class="badge ${activeMode === "backend" ? "badge-normal" : "badge-neutral"}">
               ${activeMode === "backend" ? "Backend Mode (Flask + SQLite)" : "Demo Mode (Sample Data)"}
             </span>
+            <span class="badge badge-normal">
+              <i data-lucide="sparkles" style="width:12px;height:12px;"></i> 3D Smart Twin Active
+            </span>
           </div>
           <h1 class="welcome-title" id="dashboard-greeting">${escapeHtml(getDynamicGreeting(session?.name))}</h1>
-          <p class="welcome-subtitle">Let&rsquo;s reduce food waste and make the most of what you have.</p>
+          <p class="welcome-subtitle">Small steps, big impact &mdash; drag the 3D Eco-Globe or explore your 3D Pantry Twin.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+            <button type="button" class="btn btn-primary btn-sm" id="hero-open-3d-pantry">
+              <i data-lucide="box"></i><span>Open 3D Pantry Twin</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="hero-open-cmd">
+              <i data-lucide="search"></i><span>Quick Search (Ctrl+K)</span>
+            </button>
+          </div>
         </div>
 
-        <div class="welcome-visual">
-          <div class="welcome-quote">Small steps.<br/>Big impact.</div>
-          <svg width="112" height="78" viewBox="0 0 112 78" fill="none" aria-hidden="true">
-            <ellipse cx="56" cy="54" rx="44" ry="18" fill="#1B5E3A" fill-opacity="0.16"/>
-            <path d="M20 46C20 60 36 68 56 68C76 68 92 60 92 46H20Z" fill="#059669" fill-opacity="0.85"/>
-            <circle cx="40" cy="39" r="11" fill="#DC2626" fill-opacity="0.85"/>
-            <circle cx="62" cy="36" r="12" fill="#F59E0B" fill-opacity="0.88"/>
-            <path d="M74 42C74 30 84 22 92 22C92 32 84 42 74 42Z" fill="#16A34A"/>
-            <path d="M36 26C36 18 44 12 50 12C50 20 44 26 36 26Z" fill="#10B981"/>
-          </svg>
+        <div class="eco-globe-stage" title="Drag to spin 3D Eco-Globe">
+          <canvas id="dash-eco-globe-3d" aria-label="Interactive 3D Sustainability Globe"></canvas>
+          <div class="eco-globe-hud">
+            <span>Drag 3D Globe</span>
+            <span>${formatQty(reports.summary.estimatedCo2AvoidedKg)} kg CO₂e</span>
+          </div>
         </div>
       </section>
 
-      <!-- 4 Soft-Tinted Summary Cards -->
+      <!-- 4 Soft-Tinted 3D Tilt Summary Cards -->
       <section class="kpi-grid-4" aria-label="Dashboard summary">
         <div class="kpi-card tint-emerald stagger-1" data-kpi-nav="inventory">
           <div>
@@ -256,13 +301,13 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
                 <i data-lucide="package-plus"></i>
                 <span>Add Inventory</span>
               </button>
-              <button type="button" class="qa-tile" id="qa-browse-recipes">
-                <i data-lucide="chef-hat"></i>
-                <span>Browse Recipes</span>
+              <button type="button" class="qa-tile" id="qa-3d-pantry">
+                <i data-lucide="box"></i>
+                <span>3D Pantry Twin</span>
               </button>
               <button type="button" class="qa-tile" id="qa-demo-qr">
                 <i data-lucide="qr-code"></i>
-                <span>Demo QR Scan</span>
+                <span>3D QR Studio</span>
               </button>
               <button type="button" class="qa-tile" id="qa-plan-restock">
                 <i data-lucide="calendar-check-2"></i>
@@ -275,7 +320,7 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
         <section class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title"><i data-lucide="bell"></i> Recent Alerts</h2>
+              <h2 class="card-title"><i data-lucide="bell"></i> Priority Alerts</h2>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" id="dash-alerts-all">View All &rarr;</button>
           </div>
@@ -286,17 +331,24 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
                 : `
                   <div class="activity-list">
                     ${alertsList
-                      .map(
-                        (a) => `
+                      .map((a) => {
+                        const quickConsume =
+                          a.batch && Number(a.batch.remainingQuantity) > 0
+                            ? `<button type="button" class="mini-action-btn dash-quick-consume" data-item-id="${escapeHtml(a.batch.itemId)}" data-batch-id="${escapeHtml(a.batch.id)}" data-qty="${Number(a.batch.remainingQuantity) >= 1 ? 1 : Number(a.batch.remainingQuantity)}" title="Consume 1 unit now">Use</button>`
+                            : "";
+                        return `
                         <div class="activity-item" style="cursor:pointer;" data-alert-nav="${a.route}">
                           <div class="activity-main">
                             <div class="activity-title" style="font-size:13px;">${escapeHtml(a.title)}</div>
                             <div class="activity-meta">${escapeHtml(a.sub)}</div>
                           </div>
-                          <span class="badge ${a.badgeClass}"><i data-lucide="${a.icon}" style="width:12px;height:12px;"></i></span>
+                          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                            ${quickConsume}
+                            <span class="badge ${a.badgeClass}"><i data-lucide="${a.icon}" style="width:12px;height:12px;"></i></span>
+                          </div>
                         </div>
-                      `
-                      )
+                      `;
+                      })
                       .join("")}
                   </div>
                 `
@@ -305,13 +357,13 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
         </section>
       </div>
 
-      <!-- Bottom Row: Popular Recipes + Before & After Impact -->
+      <!-- Bottom Row: 3D Flip Popular Recipes + Before & After Impact -->
       <div class="dash-bottom-grid">
         <section class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title"><i data-lucide="utensils"></i> Popular Recipes</h2>
-              <p class="card-subtitle">Prioritizing non-expired ingredients nearing expiry</p>
+              <h2 class="card-title"><i data-lucide="utensils"></i> 3D Recipe Quick-Cards</h2>
+              <p class="card-subtitle">Flip cards for zero-waste prep tips on near-expiry items</p>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" id="dash-recipes-all">View All &rarr;</button>
           </div>
@@ -320,22 +372,45 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
               popularRecipes.length === 0
                 ? `<div class="empty-state" style="padding:20px;"><p>No near-expiry ingredients right now.</p></div>`
                 : `
-                  <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(165px, 1fr));gap:12px;">
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));gap:12px;">
                     ${popularRecipes
-                      .map(
-                        (ing) => `
-                        <div style="border:1px solid var(--border-color);border-radius:10px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;background:var(--bg-card);">
-                          <div>
-                            ${getRecipeArt(ing.name)}
-                            <div class="cell-strong" style="margin-top:8px;font-size:13.5px;">${escapeHtml(ing.name)} Dish</div>
-                            <div class="cell-muted">${formatQty(ing.remainingQuantity)} ${escapeHtml(ing.unit)} left • 20 mins</div>
+                      .map((ing) => {
+                        const art = getRecipeArt(ing.name);
+                        return `
+                        <div class="flip-card-3d" style="min-height:224px;">
+                          <div class="flip-card-inner" style="min-height:224px;">
+                            <div class="flip-card-face flip-card-front">
+                              <div>
+                                ${art.html}
+                                <div class="cell-strong" style="margin-top:8px;font-size:13.5px;">${escapeHtml(ing.name)} Dish</div>
+                                <div class="cell-muted">${formatQty(ing.remainingQuantity)} ${escapeHtml(ing.unit)} left • 20 mins</div>
+                              </div>
+                              <div style="display:flex;gap:6px;">
+                                <button type="button" class="btn btn-secondary btn-sm" data-flip-trigger style="flex:1;">
+                                  <i data-lucide="rotate-cw"></i><span>Flip Tip</span>
+                                </button>
+                                <button type="button" class="btn btn-primary btn-sm dash-view-recipe-btn" title="Open Recipes">
+                                  <i data-lucide="arrow-right"></i>
+                                </button>
+                              </div>
+                            </div>
+                            <div class="flip-card-face flip-card-back">
+                              <div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                  <span class="badge badge-normal">Zero-Waste Tip</span>
+                                  <button type="button" class="icon-btn" data-flip-trigger style="width:26px;height:26px;" title="Flip back"><i data-lucide="undo-2"></i></button>
+                                </div>
+                                <div class="cell-strong" style="margin-bottom:4px;">${escapeHtml(ing.name)}</div>
+                                <p style="margin:0;font-size:12px;color:var(--text-secondary);line-height:1.45;">${escapeHtml(art.tip)}</p>
+                              </div>
+                              <button type="button" class="btn btn-primary btn-sm dash-view-recipe-btn" style="width:100%;">
+                                Open Full Recipes
+                              </button>
+                            </div>
                           </div>
-                          <button type="button" class="btn btn-secondary btn-sm dash-view-recipe-btn" style="width:100%;">
-                            View Recipe
-                          </button>
                         </div>
-                      `
-                      )
+                      `;
+                      })
                       .join("")}
                   </div>
                 `
@@ -450,13 +525,13 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
 
         <section class="card">
           <div class="card-header">
-            <div><h2 class="card-title"><i data-lucide="heart-handshake"></i> Food Rescue &amp; Sustainability</h2></div>
+            <div><h2 class="card-title"><i data-lucide="heart-handshake"></i> Food Rescue &amp; Eco Impact</h2></div>
             <button type="button" class="btn btn-ghost btn-sm" id="dash-rescue-all">Rescue &rarr;</button>
           </div>
-          <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="card-body" style="display:flex;flex-direction:column;gap:9px;">
             <div style="display:flex;justify-content:space-between;font-size:13px;">
               <span class="cell-muted">Food Rescued (${activeDonationsCount} active)</span>
-              <strong>${formatQty(summary.totalDonatedQty)} units</strong>
+              <strong>${formatQty(summary.totalDonatedQty)} units (~${estMealsRescued} meals)</strong>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:13px;">
               <span class="cell-muted">Consumed Utilization</span>
@@ -467,8 +542,8 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
               <strong style="color:var(--green-primary);">₹${formatQty(reports.summary.estimatedMoneySaved)}</strong>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:13px;">
-              <span class="cell-muted">Est. CO₂e Avoided</span>
-              <strong>${formatQty(reports.summary.estimatedCo2AvoidedKg)} kg</strong>
+              <span class="cell-muted">Est. CO₂e &amp; Water Avoided</span>
+              <strong>${formatQty(reports.summary.estimatedCo2AvoidedKg)} kg • ${(estWaterSavedL / 1000).toFixed(1)}k L</strong>
             </div>
           </div>
         </section>
@@ -477,6 +552,11 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
   `;
 
   animateCounters(container);
+  wire3DFlipCards(container);
+  mountEcoGlobe3D(document.getElementById("dash-eco-globe-3d"), {
+    score: ecoScore,
+    label: "Eco Score",
+  });
 
   if (chartSeries.length > 0) {
     mountAreaLineChart("dash-waste-area-chart", {
@@ -492,6 +572,26 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
     card.addEventListener("click", () => navigate(card.dataset.kpiNav));
   });
 
+  // Quick consume from alert row
+  container.querySelectorAll(".dash-quick-consume").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      try {
+        await apiClient.recordUsage({
+          itemId: btn.dataset.itemId,
+          batchId: btn.dataset.batchId,
+          type: "Consumed",
+          quantity: Number(btn.dataset.qty),
+          date: getTodayISO(),
+        });
+        showToast(`Consumed ${btn.dataset.qty} from ${btn.dataset.batchId}.`);
+        await onDataChanged();
+      } catch (err) {
+        showToast(err.message || "Could not record usage.", "error");
+      }
+    });
+  });
+
   // Alert items
   container.querySelectorAll("[data-alert-nav]").forEach((row) => {
     row.addEventListener("click", () => navigate(row.dataset.alertNav));
@@ -500,13 +600,18 @@ export async function renderDashboardPage(container, { modals, navigate, refresh
   // Waste period selector
   document.getElementById("dash-waste-period").addEventListener("change", async (e) => {
     wastePeriod = e.target.value;
-    await renderDashboardPage(container, { modals, navigate, refreshIcons });
+    await renderDashboardPage(container, { modals, navigate, showToast, onDataChanged, refreshIcons });
     refreshIcons();
   });
 
-  // Quick Actions
+  // Hero buttons & Quick Actions
+  document.getElementById("hero-open-3d-pantry")?.addEventListener("click", () => navigate("pantry3d"));
+  document.getElementById("hero-open-cmd")?.addEventListener("click", () => {
+    window.dispatchEvent(new CustomEvent("foodwise:open-cmd"));
+  });
+
   document.getElementById("qa-add-inventory").addEventListener("click", () => modals.openItemForm());
-  document.getElementById("qa-browse-recipes").addEventListener("click", () => navigate("recipes"));
+  document.getElementById("qa-3d-pantry").addEventListener("click", () => navigate("pantry3d"));
   document.getElementById("qa-demo-qr").addEventListener("click", () => navigate("qr"));
   document.getElementById("qa-plan-restock").addEventListener("click", () => navigate("restock"));
   document.getElementById("qa-record-usage-link").addEventListener("click", () => modals.openRecordUsageForm());

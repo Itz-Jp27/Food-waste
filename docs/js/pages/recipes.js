@@ -8,6 +8,7 @@ import { apiClient } from "../api/apiClient.js";
 import { CATEGORIES } from "../utils/domainUtils.js";
 import { formatDateDisplay, formatRelativeDays } from "../utils/dateUtils.js";
 import { escapeHtml, formatQty } from "../utils/formatUtils.js";
+import { wire3DFlipCards } from "../components/tilt3d.js";
 
 const FAVORITES_KEY = "foodwise_favorite_recipes_v1";
 
@@ -47,7 +48,7 @@ function buildAllRecipesUrl(ingredientName) {
 let selectedCategory = "all";
 let onlyFavorites = false;
 
-export async function renderRecipesPage(container, { showToast, refreshIcons }) {
+export async function renderRecipesPage(container, { modals, showToast, refreshIcons }) {
   const { alertDays, ingredients } = await apiClient.getRecipeSuggestions();
   const favs = getFavorites();
 
@@ -124,39 +125,66 @@ export async function renderRecipesPage(container, { showToast, refreshIcons }) 
                       const isFav = favs.has(ing.itemId);
                       const prep = estimatePrepTime(ing.category);
                       return `
-                        <article class="recipe-card">
-                          <div>
-                            <div class="recipe-card-head">
+                        <article class="flip-card-3d" style="min-height:275px;">
+                          <div class="flip-card-inner" style="min-height:275px;">
+                            <div class="flip-card-face flip-card-front">
                               <div>
-                                <h3 class="recipe-card-title">${escapeHtml(ing.name)}</h3>
-                                <div class="cell-muted">${escapeHtml(ing.category)} • Est. ${prep}</div>
+                                <div class="recipe-card-head">
+                                  <div>
+                                    <h3 class="recipe-card-title">${escapeHtml(ing.name)}</h3>
+                                    <div class="cell-muted">${escapeHtml(ing.category)} • Est. ${prep}</div>
+                                  </div>
+                                  <button type="button" class="icon-btn rec-fav-btn" data-id="${escapeHtml(ing.itemId)}" title="${isFav ? "Remove favorite" : "Save favorite"}" aria-label="Toggle favorite">
+                                    <i data-lucide="heart" style="${isFav ? "color:#dc2626;fill:#dc2626;" : ""}"></i>
+                                  </button>
+                                </div>
+
+                                <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px;font-size:13px;">
+                                  <div><span class="badge ${ing.earliestStatus.badgeClass}">${escapeHtml(ing.earliestStatus.label)}</span></div>
+                                  <div><span class="cell-muted">Remaining:</span> <strong>${formatQty(ing.remainingQuantity)} ${escapeHtml(ing.unit)}</strong></div>
+                                  <div><span class="cell-muted">Earliest Expiry:</span> <strong>${formatDateDisplay(ing.earliestExpiryDate)}</strong> <span class="cell-muted">(${formatRelativeDays(ing.earliestStatus.daysLeft)})</span></div>
+                                </div>
                               </div>
-                              <button type="button" class="icon-btn rec-fav-btn" data-id="${escapeHtml(ing.itemId)}" title="${isFav ? "Remove favorite" : "Save favorite"}" aria-label="Toggle favorite">
-                                <i data-lucide="heart" style="${isFav ? "color:#dc2626;fill:#dc2626;" : ""}"></i>
-                              </button>
+
+                              <div style="display:flex;flex-direction:column;gap:8px;">
+                                <button type="button" class="btn btn-secondary btn-sm" data-flip-trigger style="width:100%;">
+                                  <i data-lucide="rotate-cw"></i><span>Flip for Prep Checklist (3D)</span>
+                                </button>
+                                <div style="display:flex;gap:8px;">
+                                  <a href="${buildYouTubeRecipeUrl(ing.name)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="flex:1;text-decoration:none;">
+                                    <i data-lucide="external-link"></i>
+                                    <span>YouTube Recipes</span>
+                                  </a>
+                                  <a href="${buildAllRecipesUrl(ing.name)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="text-decoration:none;" title="Search Allrecipes">
+                                    <i data-lucide="book-open"></i>
+                                  </a>
+                                </div>
+                              </div>
                             </div>
 
-                            <div style="margin-top:10px;display:flex;flex-direction:column;gap:5px;font-size:13px;">
-                              <div><span class="badge ${ing.earliestStatus.badgeClass}">${escapeHtml(ing.earliestStatus.label)}</span></div>
-                              <div><span class="cell-muted">Remaining:</span> <strong>${formatQty(ing.remainingQuantity)} ${escapeHtml(ing.unit)}</strong></div>
-                              <div><span class="cell-muted">Earliest Expiry:</span> <strong>${formatDateDisplay(ing.earliestExpiryDate)}</strong> <span class="cell-muted">(${formatRelativeDays(ing.earliestStatus.daysLeft)})</span></div>
-                            </div>
+                            <div class="flip-card-face flip-card-back">
+                              <div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                  <span class="badge badge-normal">Zero-Waste Prep</span>
+                                  <button type="button" class="icon-btn" data-flip-trigger style="width:28px;height:28px;" title="Flip back"><i data-lucide="undo-2"></i></button>
+                                </div>
+                                <h3 class="recipe-card-title" style="margin-bottom:8px;">${escapeHtml(ing.name)}</h3>
+                                <div style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;">
+                                  <label class="checkbox-row" style="font-size:12.5px;"><input type="checkbox" /> Inspect ingredient quality</label>
+                                  <label class="checkbox-row" style="font-size:12.5px;"><input type="checkbox" /> Portion ${formatQty(ing.remainingQuantity)} ${escapeHtml(ing.unit)} (FEFO first)</label>
+                                  <label class="checkbox-row" style="font-size:12.5px;"><input type="checkbox" /> Cook within ${prep}</label>
+                                </div>
+                              </div>
 
-                            <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-color);font-size:12px;">
-                              <div class="cell-muted" style="margin-bottom:4px;">Quick Prep Checklist:</div>
-                              <label class="checkbox-row" style="font-size:12px;"><input type="checkbox" /> Inspect ingredient quality</label>
-                              <label class="checkbox-row" style="font-size:12px;"><input type="checkbox" /> Portion ${formatQty(ing.remainingQuantity)} ${escapeHtml(ing.unit)} for cooking</label>
+                              <div style="display:flex;flex-direction:column;gap:8px;">
+                                <button type="button" class="btn btn-primary btn-sm rec-log-used-btn" data-item-id="${escapeHtml(ing.itemId)}" style="width:100%;">
+                                  <i data-lucide="check-circle-2"></i><span>Log Used in Inventory</span>
+                                </button>
+                                <a href="${buildYouTubeRecipeUrl(ing.name)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="width:100%;text-decoration:none;">
+                                  <i data-lucide="youtube"></i><span>Watch Video Guide</span>
+                                </a>
+                              </div>
                             </div>
-                          </div>
-
-                          <div style="display:flex;gap:8px;">
-                            <a href="${buildYouTubeRecipeUrl(ing.name)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="flex:1;text-decoration:none;">
-                              <i data-lucide="external-link"></i>
-                              <span>YouTube Recipes</span>
-                            </a>
-                            <a href="${buildAllRecipesUrl(ing.name)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="text-decoration:none;" title="Search Allrecipes">
-                              <i data-lucide="book-open"></i>
-                            </a>
                           </div>
                         </article>
                       `;
@@ -182,13 +210,13 @@ export async function renderRecipesPage(container, { showToast, refreshIcons }) 
 
   document.getElementById("rec-cat-filter").addEventListener("change", async (e) => {
     selectedCategory = e.target.value;
-    await renderRecipesPage(container, { showToast, refreshIcons });
+    await renderRecipesPage(container, { modals, showToast, refreshIcons });
     refreshIcons();
   });
 
   document.getElementById("rec-fav-only").addEventListener("change", async (e) => {
     onlyFavorites = e.target.checked;
-    await renderRecipesPage(container, { showToast, refreshIcons });
+    await renderRecipesPage(container, { modals, showToast, refreshIcons });
     refreshIcons();
   });
 
@@ -196,8 +224,16 @@ export async function renderRecipesPage(container, { showToast, refreshIcons }) 
     btn.addEventListener("click", async () => {
       const added = toggleFavorite(btn.dataset.id);
       showToast(added ? "Added to favorite recipes." : "Removed from favorites.");
-      await renderRecipesPage(container, { showToast, refreshIcons });
+      await renderRecipesPage(container, { modals, showToast, refreshIcons });
       refreshIcons();
+    });
+  });
+
+  wire3DFlipCards(container);
+
+  container.querySelectorAll(".rec-log-used-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      modals?.openRecordUsageForm({ itemId: btn.dataset.itemId });
     });
   });
 }

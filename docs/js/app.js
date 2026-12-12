@@ -15,8 +15,12 @@ import {
 } from "./auth/demoAuth.js";
 import { ModalManager } from "./components/modals.js";
 import { startExpoGuidedTour } from "./components/tour.js";
+import { CommandPalette } from "./components/commandPalette.js";
+import { init3DTilt, get3DFxMode, set3DFxMode, apply3DFxAttribute } from "./components/tilt3d.js";
+import { destroyAllScenes } from "./components/scene3d.js";
 import { renderAuthScreen } from "./pages/auth.js";
 import { renderDashboardPage, getDynamicGreeting } from "./pages/dashboard.js";
+import { renderPantry3DPage } from "./pages/pantry3d.js";
 import { renderInventoryPage } from "./pages/inventory.js";
 import { renderOperationsPage } from "./pages/operations.js";
 import { renderExpiryPage } from "./pages/expiry.js";
@@ -37,6 +41,7 @@ const THEME_KEY = "foodwise_theme_v1";
 
 const ROUTES = {
   dashboard: { title: "Dashboard", render: renderDashboardPage },
+  pantry3d: { title: "3D Pantry Twin", render: renderPantry3DPage },
   inventory: { title: "Inventory", render: renderInventoryPage },
   operations: { title: "Operations", render: renderOperationsPage },
   expiry: { title: "Alerts & Expiry", render: renderExpiryPage },
@@ -114,9 +119,30 @@ function applyTheme(theme) {
 
 function toggleTheme() {
   applyTheme(getTheme() === "dark" ? "light" : "dark");
-  if (currentRoute === "profile" || currentRoute === "settings") {
+  if (currentRoute === "profile" || currentRoute === "settings" || currentRoute === "pantry3d") {
     renderCurrentView();
   }
+}
+
+function updateFxButtonUi() {
+  const mode = apply3DFxAttribute();
+  const btn = document.getElementById("fx-toggle-btn");
+  const label = document.getElementById("fx-toggle-label");
+  if (label) {
+    label.textContent = mode === "full" ? "3D: Full" : mode === "subtle" ? "3D: Subtle" : "3D: Off";
+  }
+  if (btn) {
+    btn.classList.toggle("active", mode !== "off");
+  }
+}
+
+function cycle3DFx() {
+  const cur = get3DFxMode();
+  const next = cur === "full" ? "subtle" : cur === "subtle" ? "off" : "full";
+  set3DFxMode(next);
+  updateFxButtonUi();
+  showToast(`3D Animations: ${next.toUpperCase()}`);
+  renderCurrentView();
 }
 
 // Live Glassmorphism Clock & Dynamic Greeting Sync
@@ -289,6 +315,7 @@ async function renderCurrentView() {
   });
 
   updateModeIndicator();
+  destroyAllScenes();
 
   // Only show skeleton if async fetch takes > 75ms (no artificial delay)
   let skeletonTimer = setTimeout(() => {
@@ -336,6 +363,7 @@ async function renderCurrentView() {
   await updateNotificationsAndBadges();
   updateModeIndicator();
   refreshIcons();
+  init3DTilt(mainContent);
 }
 
 async function onDataChanged() {
@@ -421,6 +449,18 @@ document.getElementById("sidebar-backdrop").addEventListener("click", () => {
 document.getElementById("topbar-add-item-btn").addEventListener("click", () => modals.openItemForm());
 document.getElementById("expo-tour-btn").addEventListener("click", () => startExpoGuidedTour({ modals, navigate }));
 document.getElementById("theme-toggle-btn").addEventListener("click", toggleTheme);
+document.getElementById("fx-toggle-btn")?.addEventListener("click", cycle3DFx);
+window.addEventListener("foodwise:3dfx-changed", () => updateFxButtonUi());
+
+const commandPalette = new CommandPalette({
+  navigate,
+  modals,
+  toggleTheme,
+  toggle3DFx: cycle3DFx,
+  startTour: () => startExpoGuidedTour({ modals, navigate }),
+  refreshIcons,
+});
+window.addEventListener("foodwise:open-cmd", () => commandPalette.open());
 
 // Header Search
 document.getElementById("header-search-form").addEventListener("submit", (e) => {
@@ -527,6 +567,7 @@ backToTopBtn.addEventListener("click", () => {
 // Bootstrap
 async function bootstrap() {
   applyTheme(localStorage.getItem(THEME_KEY) || "light");
+  updateFxButtonUi();
   const initialHash = window.location.hash.replace("#", "");
   if (ROUTES[initialHash]) {
     currentRoute = initialHash;

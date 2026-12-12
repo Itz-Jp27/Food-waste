@@ -1,0 +1,704 @@
+/* ==========================================================================
+   FoodWise 3D — Perspective, Depth, Flip Cards, Glassmorphism & 3D Motion
+   ========================================================================== */
+
+:root {
+  --perspective-stage: 1100px;
+  --tilt-max: 7deg;
+  --glare-opacity: 0.16;
+}
+
+[data-3d-fx="subtle"] {
+  --tilt-max: 3.5deg;
+  --glare-opacity: 0.09;
+}
+
+[data-3d-fx="off"] {
+  --tilt-max: 0deg;
+  --glare-opacity: 0;
+}
+
+/* Enhanced Dark Mode Tinted KPI Cards (parity with light mode) */
+[data-theme="dark"] .kpi-card.tint-emerald {
+  background: linear-gradient(145deg, #111827 0%, rgba(16, 185, 129, 0.16) 100%);
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+[data-theme="dark"] .kpi-card.tint-amber {
+  background: linear-gradient(145deg, #111827 0%, rgba(245, 158, 11, 0.16) 100%);
+  border-color: rgba(245, 158, 11, 0.34);
+}
+
+[data-theme="dark"] .kpi-card.tint-mint {
+  background: linear-gradient(145deg, #111827 0%, rgba(34, 197, 94, 0.15) 100%);
+  border-color: rgba(34, 197, 94, 0.32);
+}
+
+[data-theme="dark"] .kpi-card.tint-sky {
+  background: linear-gradient(145deg, #111827 0%, rgba(59, 130, 246, 0.16) 100%);
+  border-color: rgba(59, 130, 246, 0.34);
+}
+
+/* 3D Keyframes */
+@keyframes pageEnter3D {
+  from {
+    opacity: 0;
+    transform: perspective(1000px) translateY(14px) rotateX(2.6deg) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1000px) translateY(0) rotateX(0deg) scale(1);
+  }
+}
+
+@keyframes modalPop3D {
+  from {
+    opacity: 0;
+    transform: perspective(900px) translateY(16px) rotateX(-7deg) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(900px) translateY(0) rotateX(0deg) scale(1);
+  }
+}
+
+@keyframes chipSpin3D {
+  0% {
+    opacity: 0;
+    transform: perspective(600px) rotateY(-90deg) translateZ(20px) scale(0.75);
+  }
+  65% {
+    opacity: 1;
+    transform: perspective(600px) rotateY(14deg) translateZ(10px) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(600px) rotateY(0deg) translateZ(0) scale(1);
+  }
+}
+
+@keyframes float3DOrb {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotateZ(0deg);
+  }
+  50% {
+    transform: translate3d(0, -6px, 8px) rotateZ(1.5deg);
+  }
+}
+
+@keyframes holoSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-22deg);
+  }
+}
+
+/* Upgraded 3D Page & Modal Entrances */
+body:not([data-3d-fx="off"]) .page-enter {
+  animation: pageEnter3D 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: 50% 18%;
+}
+
+body:not([data-3d-fx="off"]) .modal-dialog {
+  animation: modalPop3D 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-style: preserve-3d;
+}
+
+body:not([data-3d-fx="off"]) .food-assemble-chip {
+  animation: chipSpin3D 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 3D Interactive Tilt Cards */
+.tilt-3d {
+  position: relative;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.24s ease, border-color 0.2s ease;
+}
+
+.tilt-3d.is-tilting {
+  transition: transform 0.06s linear, box-shadow 0.16s ease;
+}
+
+.tilt-3d .tilt-glare {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(
+    circle 210px at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgba(255, 255, 255, 0.45),
+    rgba(16, 185, 129, 0.08) 45%,
+    transparent 75%
+  );
+  mix-blend-mode: overlay;
+  transition: opacity 0.22s ease;
+  z-index: 2;
+}
+
+[data-theme="dark"] .tilt-3d .tilt-glare {
+  background: radial-gradient(
+    circle 210px at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgba(255, 255, 255, 0.18),
+    rgba(16, 185, 129, 0.1) 45%,
+    transparent 75%
+  );
+  mix-blend-mode: screen;
+}
+
+.tilt-3d.is-tilting .tilt-glare {
+  opacity: var(--glare-opacity);
+}
+
+[data-3d-fx="off"] .tilt-3d {
+  transform: none !important;
+}
+
+[data-3d-fx="off"] .tilt-3d .tilt-glare {
+  display: none;
+}
+
+/* Depth Pop on Inner Elements */
+.tilt-3d .kpi-icon-box,
+.tilt-3d .stat-icon,
+.tilt-3d .qa-tile-icon {
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+body:not([data-3d-fx="off"]) .tilt-3d:hover .kpi-icon-box,
+body:not([data-3d-fx="off"]) .tilt-3d:hover .stat-icon {
+  transform: translateZ(16px) scale(1.07);
+}
+
+/* Auth 3D Canvas Backdrop */
+.auth-shell {
+  position: relative;
+  overflow: hidden;
+}
+
+.auth-3d-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.auth-container {
+  position: relative;
+  z-index: 2;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(16, 185, 129, 0.14);
+}
+
+[data-theme="dark"] .auth-container {
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(16, 185, 129, 0.22);
+}
+
+/* Dashboard 3D Eco-Globe Stage */
+.welcome-banner-3d {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(122deg, #ffffff 0%, #ecfdf5 48%, #d1fae5 100%);
+  box-shadow: 0 12px 32px rgba(5, 150, 105, 0.1);
+}
+
+[data-theme="dark"] .welcome-banner-3d {
+  background: linear-gradient(122deg, #111827 0%, rgba(16, 185, 129, 0.16) 55%, rgba(6, 78, 59, 0.26) 100%);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+}
+
+.eco-globe-stage {
+  position: relative;
+  width: 196px;
+  height: 144px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.18), rgba(5, 150, 105, 0.04) 70%);
+  border: 1px solid rgba(5, 150, 105, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  user-select: none;
+  overflow: hidden;
+}
+
+.eco-globe-stage:active {
+  cursor: grabbing;
+}
+
+.eco-globe-stage canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.eco-globe-hud {
+  position: absolute;
+  bottom: 6px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--green-primary);
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.7);
+}
+
+[data-theme="dark"] .eco-globe-hud {
+  color: #6ee7b7;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+/* 3D Flip Cards (Recipes & Impact) */
+.flip-card-3d {
+  perspective: 1100px;
+  min-height: 248px;
+}
+
+.flip-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 248px;
+  transform-style: preserve-3d;
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flip-card-3d.is-flipped .flip-card-inner {
+  transform: rotateY(180deg);
+}
+
+.flip-card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: var(--shadow-sm);
+}
+
+.flip-card-back {
+  transform: rotateY(180deg);
+  background: linear-gradient(155deg, var(--bg-card) 0%, var(--green-soft) 100%);
+  border-color: var(--green-border);
+}
+
+/* Make static flow fallback when 3D is off */
+[data-3d-fx="off"] .flip-card-3d.is-flipped .flip-card-front {
+  display: none;
+}
+[data-3d-fx="off"] .flip-card-3d:not(.is-flipped) .flip-card-back {
+  display: none;
+}
+[data-3d-fx="off"] .flip-card-inner,
+[data-3d-fx="off"] .flip-card-face {
+  transform: none !important;
+  position: relative;
+}
+
+/* 3D Sidebar Elevation & Brand Icon */
+body:not([data-3d-fx="off"]) .nav-item {
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.15s ease, color 0.15s ease, box-shadow 0.18s ease;
+}
+
+body:not([data-3d-fx="off"]) .nav-item:hover {
+  transform: translateX(4px) translateZ(6px);
+}
+
+body:not([data-3d-fx="off"]) .nav-item.active {
+  box-shadow: 0 6px 16px rgba(5, 150, 105, 0.18);
+}
+
+.brand-icon {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+
+.brand:hover .brand-icon {
+  transform: perspective(400px) rotateY(18deg) rotateX(-8deg) scale(1.06);
+  box-shadow: 0 8px 18px rgba(5, 150, 105, 0.28);
+}
+
+/* 3D Pantry Twin Stage */
+.pantry-3d-grid {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 1080px) {
+  .pantry-3d-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pantry-canvas-wrap {
+  position: relative;
+  height: 450px;
+  border-radius: var(--radius-lg);
+  background: radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.12), var(--bg-subtle) 75%);
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+}
+
+.pantry-canvas-wrap:active {
+  cursor: grabbing;
+}
+
+.pantry-canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.pantry-hud-top {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+
+.pantry-hud-top > * {
+  pointer-events: auto;
+}
+
+.pantry-legend {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--border-color);
+  font-size: 11.5px;
+  pointer-events: none;
+}
+
+[data-theme="dark"] .pantry-legend {
+  background: rgba(17, 24, 39, 0.82);
+}
+
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  display: inline-block;
+  margin-right: 4px;
+}
+
+/* 3D Hologram QR Scanner */
+.qr-3d-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  perspective: 900px;
+}
+
+.qr-holo-card {
+  position: relative;
+  width: 240px;
+  padding: 16px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #ffffff 0%, #f0fdf4 100%);
+  border: 2px solid var(--green-primary);
+  box-shadow: 0 18px 40px rgba(5, 150, 105, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+  transform-style: preserve-3d;
+  overflow: hidden;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+[data-theme="dark"] .qr-holo-card {
+  background: linear-gradient(145deg, #111827 0%, #064e3b 100%);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5), 0 0 24px rgba(16, 185, 129, 0.22);
+}
+
+.qr-holo-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transform: translateX(-140%) skewX(-22deg);
+  pointer-events: none;
+}
+
+.qr-holo-card.scanning::after {
+  animation: holoSweep 1.1s ease-in-out infinite;
+}
+
+.qr-cube-wrap {
+  width: 150px;
+  height: 118px;
+  margin: 0 auto 6px;
+}
+
+.qr-cube-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Command Palette (Ctrl+K) */
+.cmd-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 72px 16px 24px;
+}
+
+.cmd-backdrop[hidden] {
+  display: none;
+}
+
+.cmd-modal {
+  width: 100%;
+  max-width: 600px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.28);
+  overflow: hidden;
+  animation: modalPop3D 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cmd-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.cmd-input-row input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 15px;
+  outline: none;
+}
+
+.cmd-kbd {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.cmd-results {
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.cmd-group-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  padding: 8px 10px 4px;
+}
+
+.cmd-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease, transform 0.12s ease;
+}
+
+.cmd-item:hover,
+.cmd-item.selected {
+  background: var(--green-soft);
+  color: var(--green-primary);
+  transform: translateX(3px);
+}
+
+.cmd-item-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cmd-item-left svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+/* Search KBD Hint & Topbar Layout Safety */
+.topbar {
+  padding: 10px 18px;
+  gap: 12px;
+}
+
+.topbar-left {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.topbar-right {
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.header-search-form {
+  min-width: 0;
+  max-width: 280px;
+  width: 100%;
+}
+
+.header-search-input {
+  padding-right: 58px;
+}
+
+.search-kbd-hint {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+@media (max-width: 1320px) {
+  .search-kbd-hint {
+    display: none;
+  }
+  .header-search-input {
+    padding-right: 12px;
+  }
+  .header-user-name {
+    max-width: 88px;
+  }
+}
+
+/* Quick-action inline buttons on alert rows */
+.mini-action-btn {
+  padding: 3px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.mini-action-btn:hover {
+  background: var(--green-primary);
+  border-color: var(--green-primary);
+  color: #fff;
+}
+
+/* 3D FX Pill in Topbar */
+.fx-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fx-toggle-btn:hover {
+  border-color: var(--green-primary);
+  color: var(--green-primary);
+}
+
+.fx-toggle-btn.active {
+  background: var(--green-soft);
+  border-color: var(--green-border);
+  color: var(--green-primary);
+}
+
+@media (max-width: 768px) {
+  .eco-globe-stage {
+    display: none;
+  }
+  .search-kbd-hint {
+    display: none;
+  }
+  .pantry-canvas-wrap {
+    height: 360px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tilt-3d,
+  .flip-card-inner,
+  .page-enter,
+  .modal-dialog {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
